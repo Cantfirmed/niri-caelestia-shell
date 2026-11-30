@@ -114,7 +114,7 @@ class LauncherConfig : public settings::ObjectNode {
                 { u"name"_s, markCtx(u"Logout"_s, u"launcher action"_s) },
                 { u"icon"_s, u"exit_to_app"_s },
                 { u"description"_s, mark(u"Log out of the current session"_s) },
-                { u"command"_s, QStringList{ u"logout"_s } },
+                { u"command"_s, QStringList{ u"niri"_s, u"msg"_s, u"action"_s, u"quit"_s, u"-s"_s } },
                 { u"dangerous"_s, true },
             }),
             vmap({

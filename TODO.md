@@ -6,6 +6,8 @@
 
 ## Done
 
+- [x] Fix Quickshell/Niri logout crash (use `niri msg action quit -s` instead of `logind.Session.Terminate` in `shell.json`, `SessionManager::logout()`, `SessionConfig`, and `LauncherConfig`)
+
 - [x] Resume-from-suspend / output-loss SIGSEGV — fixed in Quickshell via
   [patches/quickshell/0001-defer-window-teardown.patch](patches/quickshell/0001-defer-window-teardown.patch)
   (`ProxyWindowBase::deleteWindow()` now defers window destruction past the item

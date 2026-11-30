@@ -23,7 +23,7 @@ class SessionIcons : public settings::ObjectNode {
 class SessionCommands : public settings::ObjectNode {
     CONFIG_NODE(SessionCommands, settings::ObjectNode)
 
-    CONFIG_PROPERTY(QStringList, logout, { u"logout"_s })
+    CONFIG_PROPERTY(QStringList, logout, (QStringList{ u"niri"_s, u"msg"_s, u"action"_s, u"quit"_s, u"-s"_s }))
     CONFIG_PROPERTY(QStringList, shutdown, { u"poweroff"_s })
     CONFIG_PROPERTY(QStringList, hibernate, { u"hibernate"_s })
     CONFIG_PROPERTY(QStringList, reboot, { u"reboot"_s })

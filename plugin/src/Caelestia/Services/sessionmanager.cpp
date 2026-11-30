@@ -7,6 +7,7 @@
 #include <qdbuspendingreply.h>
 #include <qdbusreply.h>
 #include <qloggingcategory.h>
+#include <qprocess.h>
 
 #include "core/toaster.hpp"
 #include "util/i18n.hpp"
@@ -106,6 +107,16 @@ bool SessionManager::exec(const QStringList& command) {
 }
 
 void SessionManager::logout() {
+    // On Niri, terminating the logind session directly kills sddm-helper and
+    // niri-session while niri itself keeps running under user@.service, which
+    // crashes SDDM and leaves the user on a dead VT. Ask Niri to quit cleanly
+    // so niri-session and sddm-helper exit normally and return to the greeter.
+    if (!qEnvironmentVariableIsEmpty("NIRI_SOCKET")) {
+        if (QProcess::startDetached(u"niri"_s, { u"msg"_s, u"action"_s, u"quit"_s, u"-s"_s })) {
+            return;
+        }
+        qCWarning(lcSessionManager) << "Failed to launch 'niri msg action quit -s', falling back to logind Terminate";
+    }
     callSession(u"Terminate"_s);
 }
 
