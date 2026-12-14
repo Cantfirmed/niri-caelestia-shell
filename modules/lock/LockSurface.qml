@@ -215,7 +215,7 @@ WlSessionLockSurface {
 
         readonly property int maxWidth: Math.max(0, root.width - Tokens.padding.extraLarge * 2)
         readonly property int maxHeight: Math.max(0, root.height - Tokens.padding.extraLarge * 2)
-        readonly property int targetHeight: Math.min(maxHeight, Math.round((root.screen?.height ?? root.height) * Tokens.sizes.lock.heightMult))
+        readonly property int targetHeight: Math.min(maxHeight, Math.max(Math.round(650 * Tokens.uiScale), Math.round(root.height * Tokens.sizes.lock.heightMult)))
         readonly property int targetWidth: Math.min(maxWidth, Math.round(targetHeight * Tokens.sizes.lock.ratio))
         readonly property int targetRadius: Math.min(Math.round(targetHeight / 2), Math.round(Tokens.rounding.extraLarge * 1.5))
 

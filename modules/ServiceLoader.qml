@@ -20,5 +20,6 @@ Scope {
         VPN;
         Tailscale;
         BluetoothAudio;
+        PluginManager;
     }
 }

@@ -35,3 +35,5 @@ qml_module(caelestia-services
         Caelestia
         Caelestia.Config
 )
+
+target_include_directories(caelestia-services PRIVATE "${Cava_INCLUDEDIR}")

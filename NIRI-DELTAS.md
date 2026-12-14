@@ -24,7 +24,7 @@ This document tracks all intentional divergences from upstream [caelestia-dots/s
 | `modules/bar/popouts/Battery.qml` | UI | Retains 4th power profile button (`auto_mode`) and integration with `services/PowerManagement.qml` (`autoBalance`, `setAutoBalance`, `setManualProfile`). |
 | `modules/launcher/Content.qml` | UI | Retains `checkLauncherState()` on component completion so Super+W (`>wallpaper `) and Super+V (`>clip `) initialize properly when launcher loads dynamically. |
 | `services/Wallpapers.qml` | Service | Retains IPC `toggle()` and `close()` in addition to `open()`. |
-| `modules/nexus/pages/PluginsPage.qml` | UI | Fork-specific Nexus **Plugins** page: Manga / Novel readers as enable/disable plugin cards (`GlobalConfig.extra.manga` / `.novel`). Does not exist upstream. |
+| `modules/nexus/pages/PluginsPage.qml` | UI | Fork-specific Nexus **Plugins** page: manages drop-in plugins from `~/.config/caelestia/plugins/` via `services/PluginManager.qml`. Does not exist upstream. |
 | `modules/nexus/common/PluginRow.qml` | UI | Fork-specific plugin card row (icon, title, description, status, open button, enable switch) used by the Plugins page. |
 | `modules/nexus/PageCompRegistry.qml` | UI | System → **Plugins** must stay wired to `PluginsPage` (upstream merges silently reset it to `PlaceholderComp`). |
 | `modules/bar/*` | Custom | Entire Niri workspaces panel and status bar (completely custom, replaces Hyprland bar). |
@@ -326,20 +326,19 @@ To ensure customizations are never silently lost during future upstream pulls or
 
 ---
 
-## 6. Nexus Plugins Page (Manga / Novel Readers)
+## 6. Nexus Plugins Page & Drop-In Plugin System
 
-### A. Readers Exposed as Enable/Disable Plugins
-* **Location:** `modules/nexus/pages/PluginsPage.qml` plus the reusable `modules/nexus/common/PluginRow.qml`, registered in `modules/nexus/PageCompRegistry.qml` (System → Plugins).
+### A. External Drop-In Plugins (`~/.config/caelestia/plugins/`)
+* **Location:** `services/PluginManager.qml`, `scripts/scan-plugins.py`, `modules/plugins/{PluginHost,PluginPanels}.qml`, `modules/nexus/pages/PluginsPage.qml`, and `modules/nexus/common/PluginRow.qml`, registered in `modules/nexus/PageCompRegistry.qml` (System → Plugins). Authoring guide lives in `.agents/skills/caelestia-plugin/SKILL.md`.
 * **Behaviour:**
-  - Each reader (Manga, Novel) is a plugin card with icon, description, `Enabled`/`Disabled` status, an **open** button, and an enable/disable switch bound to `GlobalConfig.extra.manga` / `GlobalConfig.extra.novel`.
-  - Disabling a reader persists `false` into `shell.json` (`extra.*`), closes the reader drawer on **every** screen (all `Visibilities.screens` entries, not just the active one), and fires the `Connections` on `GlobalConfig.extra` in `services/Manga.qml` / `services/Novel.qml`, which stops the local Python backend immediately.
-  - Re-enabling restores everything; nothing is deleted. The draw opening is re-checked against `GlobalConfig.extra.*` by the `mangaReader` / `novelReader` IPC handlers in `modules/Shortcuts.qml`.
-* **Set-from-QML contract:** `SETTINGS_PROPERTY` in `plugin/src/Caelestia/Settings/macros.hpp` expands to `Q_PROPERTY(... READ ... WRITE set_<name> NOTIFY <name>Changed)`, so `GlobalConfig.extra.manga = false` from QML notifies and persists.
+  - Discovers plugins in `~/.config/caelestia/plugins/<id>/manifest.json` (`CAELESTIA_PLUGINS_DIR`) and persists enable/disable state and settings in `~/.config/caelestia/plugins.json` (`CAELESTIA_PLUGINS_STATE`), with a master toggle at `GlobalConfig.extra.plugins`.
+  - Disabling a plugin persists `false` in `plugins.json`, closes its panel slot (`pluginLeft` / `pluginRight` / `pluginOverlay`) on **every** screen, and destroys its `Service.qml` instance in `PluginHost.qml` so background processes/timers stop immediately.
+  - Controlled via `qs -c niri-caelestia-shell ipc call plugins <list|open|close|toggle|closeAll|enable|disable|reload|call>`.
 
 ### B. Merge Hazard: Plugins Entry Reverts to “Page under construction”
-* **Symptom:** System → **Plugins** in Nexus shows the `PlaceholderComp` “Page under construction” text even though `modules/nexus/pages/PluginsPage.qml` exists and contains the reader toggles.
-* **Root Cause:** The upstream `PageCompRegistry.qml` merge for v2.5.0 (commit `140d25a8`) silently reverted our second `// System` entry from `StackPage { PluginsPage {} }` back to `PlaceholderComp {}` without raising a conflict. The page file survived, so nothing looked broken until the page was opened.
-* **Fix & Guarantee:** Keep the System → Plugins entry wired as `StackPage { Component { PluginsPage {} } }`. `scripts/verify-deltas.sh` check **#12** asserts both the registration and the `GlobalConfig.extra.manga` / `.novel` bindings, so the pre-commit / post-merge hooks catch any future regression.
+* **Symptom:** System → **Plugins** in Nexus shows the `PlaceholderComp` “Page under construction” text even though `modules/nexus/pages/PluginsPage.qml` exists.
+* **Root Cause:** The upstream `PageCompRegistry.qml` merge for v2.5.0 (commit `140d25a8`) silently reverted our second `// System` entry from `StackPage { PluginsPage {} }` back to `PlaceholderComp {}` without raising a conflict.
+* **Fix & Guarantee:** Keep the System → Plugins entry wired as `StackPage { Component { PluginsPage {} } }`. `scripts/verify-deltas.sh` check **#12** asserts both the registration and the `PluginManager` bindings, so the pre-commit / post-merge hooks catch any future regression.
 
 ---
 
@@ -371,7 +370,7 @@ Upstream ports touching `modules/lock/`, `modules/sidebar/`, `modules/bar/`, `mo
   - `modules/lock/LockSurface.qml` clamps card geometry to screen bounds and sets `restoreMode: Binding.RestoreNone` on animated `lockContent`/`lockBg` `Binding`s so `unlockAnim` does not snap tiny.
   - `modules/lock/Center.qml`, `WeatherInfo.qml`, `Fetch.qml`, and `Resources.qml` normalize responsive collapse thresholds by content/font scale and bound `ProfilePic.maxHeight` so `PasswordInput` and Sleep/Reboot/Shutdown controls remain on-screen at `1.25x`–`1.5x`.
 * **Idle CPU / RAM & FBO Hygiene:**
-  - Hidden drawers/modals (`dashboard`, `utilities`, `manga`, `novel`, `soundpanel`, `displayselect`, `hotkeys`, `shaderselect`) lazy-load via `Loader { active: (visibilities?.<prop> ?? false) || root.visible }` without `hasBeenActive` startup pinning.
+  - Hidden drawers/modals (`dashboard`, `utilities`, `pluginPanels`, `soundpanel`, `displayselect`, `hotkeys`, `shaderselect`) lazy-load via `Loader { active: (visibilities?.<prop> ?? false) || root.visible }` without `hasBeenActive` startup pinning.
   - Infinite animations/GIFs/timers are gated with `running: visible && ...` (not `running: true; paused: ...`) so `QSGRenderThread` drops to `0.0%` idle.
   - Offscreen FBOs (`layer.enabled`) are gated strictly (`opacity > 0 && opacity < 1`, `shadowOpacity > 0`, `opacity > 0 && Config.background.visualiser.blur`) rather than `opacity < 1` or unconditional `true`.
-  - `services/Manga.qml` and `services/Novel.qml` stop `serverProcess` and reset `serverReady = false` in `healthPoller.onRunningChanged` when disabled at runtime; `services/Notifs.qml` uses a single shared 30s `ageUpdateTimer` instead of per-notification timers; `services/Tailscale.qml` uses adaptive polling.
+  - External plugin services stop subprocesses in `Component.onDestruction` when disabled in `PluginHost.qml`; `services/Notifs.qml` uses a single shared 30s `ageUpdateTimer` instead of per-notification timers; `services/Tailscale.qml` uses adaptive polling.

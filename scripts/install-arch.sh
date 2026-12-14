@@ -2,90 +2,94 @@
 set -euo pipefail
 
 REPO_URL="https://github.com/Cantfirmed/niri-caelestia-shell.git"
-INSTALL_DIR="${1:-$HOME/.config/quickshell/niri-caelestia-shell}"
+DEFAULT_DIR="$HOME/.config/quickshell/niri-caelestia-shell"
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-CYAN='\033[0;36m'
-NC='\033[0m'
+info() { printf '\n:: %s\n' "$*"; }
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
-info()  { echo -e "${CYAN}::${NC} $1"; }
-ok()    { echo -e "${GREEN}✓${NC} $1"; }
-warn()  { echo -e "${YELLOW}⚠${NC} $1"; }
-err()   { echo -e "${RED}✗${NC} $1"; exit 1; }
-
-# ── Check we're on Arch ───────────────────────────────────────────────
-if [ ! -f /etc/arch-release ] && [ ! -f /etc/os-release ] || ! grep -qi 'arch' /etc/os-release 2>/dev/null; then
-    err "This install script is for Arch Linux only."
+if (( $# > 1 )); then
+    die "Usage: $0 [checkout-directory]"
 fi
-ok "Arch Linux detected"
+command -v pacman >/dev/null || die "This installer requires Arch Linux or an Arch-based system with pacman."
+(( EUID != 0 )) || die "Run this installer as your normal user, not root; sudo is used when needed."
+command -v sudo >/dev/null || die "Install sudo and configure your user to use it before running this installer."
 
-# ── Install dependencies ──────────────────────────────────────────────
-if ! pacman -Qi niri-caelestia-shell-meta &>/dev/null; then
-    info "Installing metapackage for all dependencies..."
-
-    if ! command -v makepkg &>/dev/null; then
-        err "makepkg not found — are you sure this is Arch?"
-    fi
-
-    WORKDIR=$(mktemp -d)
-    pushd "$WORKDIR" >/dev/null
-
-    git clone --depth=1 "$REPO_URL" .
-    makepkg -si --noconfirm
-
-    popd >/dev/null
-    rm -rf "$WORKDIR"
-
-    ok "Metapackage installed"
+# When piped to bash, package managers must still be able to ask questions.
+if [[ ! -t 0 ]] && ( : </dev/tty ) 2>/dev/null; then
+    exec </dev/tty
 fi
 
-# ── Clone / update the repo ───────────────────────────────────────────
-if [ -d "$INSTALL_DIR/.git" ]; then
-    info "Updating existing install at $INSTALL_DIR"
-    git -C "$INSTALL_DIR" pull --ff-only
+checkout_dir=
+if [[ -n ${BASH_SOURCE[0]:-} && -f ${BASH_SOURCE[0]} ]]; then
+    script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+    checkout_dir=$(cd -- "$script_dir/.." && pwd -P)
+fi
+if (( $# )); then
+    install_dir=$1
+elif [[ -n $checkout_dir && -f "$checkout_dir/shell.qml" && -f "$checkout_dir/CMakeLists.txt" && -f "$checkout_dir/PKGBUILD" ]]; then
+    install_dir=$checkout_dir
 else
-    info "Cloning to $INSTALL_DIR"
-    mkdir -p "$(dirname "$INSTALL_DIR")"
-    git clone --depth=1 "$REPO_URL" "$INSTALL_DIR"
+    install_dir=$DEFAULT_DIR
 fi
-ok "Repository ready at $INSTALL_DIR"
 
-cd "$INSTALL_DIR"
+info "Installing Git and AUR build prerequisites"
+sudo pacman -S --needed base-devel git
 
-# ── Build C++ plugin ──────────────────────────────────────────────────
-if [ ! -d build/plugin ]; then
-    info "Building C++ QML plugin..."
-    cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVERSION=2.5.0
-    cmake --build build
-    ok "Plugin built"
+if [[ -e "$install_dir" || -L "$install_dir" ]]; then
+    [[ -f "$install_dir/shell.qml" && -f "$install_dir/CMakeLists.txt" && -f "$install_dir/PKGBUILD" ]] ||
+        die "$install_dir already exists and is not a shell checkout; choose another directory."
+    info "Using existing checkout at $install_dir without updating it"
 else
-    info "Plugin already built — skipping (rm -rf build/ to rebuild)"
+    info "Cloning shell to $install_dir"
+    mkdir -p -- "$(dirname -- "$install_dir")"
+    git clone -- "$REPO_URL" "$install_dir"
 fi
+install_dir=$(cd -- "$install_dir" && pwd -P)
 
-# ── Symlink niri config ───────────────────────────────────────────────
-if [ ! -L "$HOME/.config/niri" ] && [ ! -d "$HOME/.config/niri" ]; then
-    info "Symlinking niri config..."
-    ln -s "$INSTALL_DIR/niri" "$HOME/.config/niri"
-    ok "Niri config symlinked"
-elif [ "$(readlink -f "$HOME/.config/niri")" = "$(readlink -f "$INSTALL_DIR/niri")" ]; then
-    ok "Niri config already symlinked"
+if command -v paru >/dev/null; then
+    aur_helper=paru
+elif command -v yay >/dev/null; then
+    aur_helper=yay
 else
-    warn "$HOME/.config/niri already exists and isn't the shell's config."
-    warn "Check the README for how to cherry-pick the bits you want."
+    info "Neither paru nor yay is installed; bootstrapping paru from the AUR"
+    workdir=$(mktemp -d)
+    trap 'rm -rf -- "$workdir"' EXIT
+    git clone https://aur.archlinux.org/paru.git "$workdir/paru"
+    (cd "$workdir/paru" && makepkg -si)
+    command -v paru >/dev/null || die "paru was not found after installation."
+    aur_helper=paru
 fi
 
-# ── Done ──────────────────────────────────────────────────────────────
-echo ""
-echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo -e "${GREEN}  Niri-Caelestia Shell is installed! 🚀${NC}"
-echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo ""
-echo "  Next steps:"
-echo "    1. Restart niri (or log out and back in)"
-echo "    2. Press Super+Space to open the launcher"
-echo "    3. Press Super+D  to open the dashboard"
-echo ""
-echo "  Have fun! 🌌"
-echo ""
+# Preserve an existing compatible compositor, including Biri's niri binary.
+compositor_packages=()
+if ! command -v niri >/dev/null; then
+    compositor_packages+=(niri)
+fi
+
+# Matches the runtime and build dependencies in the repository's metapackage.
+# The helper resolves official packages as well as AUR packages and prompts for review.
+info "Installing shell dependencies with $aur_helper"
+"$aur_helper" -S --needed \
+    quickshell-git caelestia-cli "${compositor_packages[@]}" \
+    cmake ninja pkgconf gcc qt6-base qt6-declarative qt6-shadertools qt6-m3shapes-git \
+    wl-clipboard cliphist brightnessctl ddcutil gpu-screen-recorder app2unit \
+    networkmanager lm_sensors libqalculate swappy fish bash \
+    pipewire wireplumber libcava aubio fftw \
+    python jq libnotify libxml2 \
+    ttf-rubik-vf ttf-material-symbols-variable-git ttf-cascadia-code-nerd
+
+info "Configuring and building the local QML plugin"
+cmake -S "$install_dir" -B "$install_dir/build" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$install_dir/build"
+
+printf '\nInstallation complete. No Niri or Caelestia configuration was changed.\n'
+printf 'In an existing Niri session, start one shell instance with:\n\n'
+printf '  cd %q\n' "$install_dir"
+printf '  export QML_IMPORT_PATH="$PWD/build/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"\n'
+printf '  export QML2_IMPORT_PATH="$PWD/build/qml${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}"\n'
+printf '  export LD_LIBRARY_PATH="$PWD/build/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
+printf '  qs -p "$PWD/shell.qml"\n\n'
+printf 'Keep the terminal open while testing; do not start a second shell instance.\n'
+printf 'For autostart, add these environment paths and the command to your own Niri config.\n'
+printf 'Review and adapt niri/caelestia.kdl for bindings; bundled Niri files contain machine-specific settings.\n'
+printf 'Optional tools such as matugen, kitty and wl-mirror are not installed.\n'

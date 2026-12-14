@@ -23,9 +23,9 @@ StyledWindow {
 
     readonly property bool hasFullscreen: Compositor.hasFullscreen
     readonly property bool hasWindows: Compositor.activeWorkspaceHasWindows
-    readonly property bool _needsKeyboardFocus: screenState && ((screenState.sidebar && root.contentItem.Config.sidebar.enabled) || (!root.contentItem.Config.dashboard.showOnHover && screenState.dashboard && root.contentItem.Config.dashboard.enabled) || (panels.popouts.currentName.startsWith("traymenu") && (panels.popouts.current as StackView)?.depth > 1))
+    readonly property bool _needsKeyboardFocus: (screenState && ((screenState.sidebar && root.contentItem.Config.sidebar.enabled) || (!root.contentItem.Config.dashboard.showOnHover && screenState.dashboard && root.contentItem.Config.dashboard.enabled) || (panels.popouts.currentName.startsWith("traymenu") && (panels.popouts.current as StackView)?.depth > 1))) || (panels?.pluginPanels?.wantsOnDemandFocus ?? false)
 
-    readonly property bool hasOpenPanels: screenState ? (screenState.launcher || screenState.dashboard || screenState.session || screenState.sidebar || screenState.utilities || screenState.manga || screenState.novel || screenState.displaySelect || screenState.soundPanel || screenState.shaderSelect || screenState.hotkeys || screenState.osd || screenState.calendar || (panels?.popouts?.hasCurrent ?? false)) : false
+    readonly property bool hasOpenPanels: screenState ? (screenState.launcher || screenState.dashboard || screenState.session || screenState.sidebar || screenState.utilities || (panels?.pluginPanels?.hasOpenPanel ?? false) || screenState.displaySelect || screenState.soundPanel || screenState.shaderSelect || screenState.hotkeys || screenState.tutorial || screenState.osd || screenState.calendar || (panels?.popouts?.hasCurrent ?? false)) : false
 
     property real fsTransitionProg: hasFullscreen ? 1 : 0
     readonly property real sdfBorderOffset: 2 * fsTransitionProg // SDFs joins are not exact, so offset by 2px to ensure nothing shows
@@ -55,6 +55,10 @@ StyledWindow {
             screenState.session = false;
             screenState.dashboard = false;
             screenState.hotkeys = false;
+            screenState.tutorial = false;
+            screenState.pluginLeft = "";
+            screenState.pluginRight = "";
+            screenState.pluginOverlay = "";
         }
         panels.popouts.close();
     }
@@ -63,7 +67,7 @@ StyledWindow {
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen ? WlrLayer.Overlay : WlrLayer.Top
     // Modal panels (launcher, session) MUST use Exclusive keyboard focus on Wayland.
-    WlrLayershell.keyboardFocus: (screenState && (screenState.launcher || screenState.session || screenState.manga || screenState.novel || screenState.displaySelect || screenState.soundPanel || screenState.shaderSelect || screenState.hotkeys)) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: ((screenState && (screenState.launcher || screenState.session || screenState.displaySelect || screenState.soundPanel || screenState.shaderSelect || screenState.hotkeys || screenState.tutorial)) || (panels?.pluginPanels?.wantsExclusiveFocus ?? false) || panels.popouts.isDetached || (panels.popouts.hasCurrent && panels.popouts.currentName === "wirelesspassword")) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     mask: (hasFullscreen && !hasOpenPanels) ? emptyRegion : regions
 
@@ -78,6 +82,11 @@ StyledWindow {
 
     Behavior on surfaceColour {
         CAnim {}
+    }
+
+    ShortcutInhibitor {
+        window: root
+        enabled: root.screenState?.tutorial ?? false
     }
 
     Region {
@@ -108,7 +117,7 @@ StyledWindow {
         target: QsWindow.window
         property: "WlrLayershell.keyboardFocus"
         value: WlrKeyboardFocus.OnDemand
-        when: root._needsKeyboardFocus && !screenState.launcher && !screenState.session
+        when: root._needsKeyboardFocus && !screenState.launcher && !screenState.session && !screenState.tutorial && !(panels?.pluginPanels?.wantsExclusiveFocus ?? false) && !panels.popouts.isDetached && !(panels.popouts.hasCurrent && panels.popouts.currentName === "wirelesspassword")
     }
 
     StyledRect {

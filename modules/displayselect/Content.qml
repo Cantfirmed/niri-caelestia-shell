@@ -12,6 +12,8 @@ Card {
 
     required property PersistentProperties visibilities
 
+    signal modeSelected(string mode)
+
     readonly property bool hasExternalMonitor: Compositor.hasExternalMonitor
 
     onHasExternalMonitorChanged: {
@@ -114,16 +116,6 @@ Card {
     implicitWidth: container.implicitWidth + padding * 2
     implicitHeight: container.implicitHeight + padding * 2
 
-    Timer {
-        id: executionTimer
-        interval: 300 // Allow overlay to fade out completely before triggering layout change
-        repeat: false
-        property string pendingMode
-        onTriggered: {
-            Quickshell.execDetached([Paths.absolutePath("~/.config/niri/niri-display.py"), pendingMode]);
-        }
-    }
-
     component DisplayCard: StyledRect {
         id: button
 
@@ -138,8 +130,7 @@ Card {
         color: button.activeFocus ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
 
         function trigger(): void {
-            executionTimer.pendingMode = button.mode;
-            executionTimer.start();
+            root.modeSelected(button.mode);
             root.visibilities.displaySelect = false;
         }
 

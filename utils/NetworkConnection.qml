@@ -42,6 +42,19 @@ QtObject {
             return;
         }
 
+        // If the network is secured and has no saved profile, prompt for a password
+        // immediately without disconnecting the currently active network first.
+        if (network.isSecure && !Nmcli.hasSavedProfile(network.ssid)) {
+            if (session && session.network) {
+                session.network.showPasswordDialog = true;
+                session.network.pendingNetwork = network;
+                return;
+            } else if (onPasswordNeeded) {
+                onPasswordNeeded(network);
+                return;
+            }
+        }
+
         if (Nmcli.active && Nmcli.active.ssid !== network.ssid) {
             Nmcli.disconnectFromNetwork();
             Qt.callLater(() => {
@@ -67,32 +80,27 @@ QtObject {
         }
 
         if (network.isSecure) {
-            const hasSavedProfile = Nmcli.hasSavedProfile(network.ssid);
-
-            if (hasSavedProfile) {
-                Nmcli.connectToNetwork(network.ssid, "", network.bssid, null);
-            } else {
-                // Use password check with callback
-                Nmcli.connectToNetworkWithPasswordCheck(network.ssid, network.isSecure, result => {
-                    if (result.needsPassword) {
-                        // Clear pending connection if exists
-                        if (Nmcli.pendingConnection) {
-                            Nmcli.connectionCheckTimer.stop();
-                            Nmcli.immediateCheckTimer.stop();
-                            Nmcli.immediateCheckTimer.checkCount = 0;
-                            Nmcli.pendingConnection = null;
-                        }
-
-                        // Handle password dialog - use session if available, otherwise use callback
-                        if (session && session.network) {
-                            session.network.showPasswordDialog = true;
-                            session.network.pendingNetwork = network;
-                        } else if (onPasswordNeeded) {
-                            onPasswordNeeded(network);
-                        }
+            // Use password check with callback so even a saved profile with a missing/invalid
+            // secret cleanly falls back to prompting for a password.
+            Nmcli.connectToNetworkWithPasswordCheck(network.ssid, network.isSecure, result => {
+                if (result.needsPassword) {
+                    // Clear pending connection if exists
+                    if (Nmcli.pendingConnection) {
+                        Nmcli.connectionCheckTimer.stop();
+                        Nmcli.immediateCheckTimer.stop();
+                        Nmcli.immediateCheckTimer.checkCount = 0;
+                        Nmcli.pendingConnection = null;
                     }
-                }, network.bssid);
-            }
+
+                    // Handle password dialog - use session if available, otherwise use callback
+                    if (session && session.network) {
+                        session.network.showPasswordDialog = true;
+                        session.network.pendingNetwork = network;
+                    } else if (onPasswordNeeded) {
+                        onPasswordNeeded(network);
+                    }
+                }
+            }, network.bssid);
         } else {
             Nmcli.connectToNetwork(network.ssid, "", network.bssid, null);
         }

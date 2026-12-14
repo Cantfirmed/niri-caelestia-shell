@@ -66,8 +66,7 @@ The visual panels, status bars, and drawers of the environment:
 
 ### Scripts (`scripts/`)
 Helper backends spawned or managed by the QML frontend:
-* `manga/manga_server.py`: Local service for the built-in manga reader.
-* `novel/main.py` / `server.py`: Local service for the light novel reader.
+* `scan-plugins.py`: Discovers and validates drop-in plugins in `~/.config/caelestia/plugins/`.
 * `setup/setup.sh`: Installation script.
 * `areaPicker/region_ocr.sh` / `region_search.sh`: OCR and screenshot processing helpers.
 
@@ -168,6 +167,6 @@ Refer to [`NIRI-DELTAS.md`](file:///home/patrick/.config/niri_caelestia/NIRI-DEL
 - **Lazy-Load Hidden Drawers & Modals:** Wrap hidden drawer/modal content in `Loader { active: (visibilities?.<prop> ?? false) || root.visible }`. Verify zero `IpcHandler`s live inside lazy-loaded children, and never pin `hasBeenActive = true` at startup.
 - **Gate Infinite Animations & Timers on `visible`:** Gate all infinite `NumberAnimation`, `RotationAnimation`, `SequentialAnimation`, `FrameAnimation`, `AnimatedImage.playing`, and polling timers on `visible` / active state using `running: visible && ...` (never `running: true; paused: ...`) so `QUnifiedTimer` unregisters when hidden.
 - **Strict `layer.enabled` FBO Gating:** Never use `layer.enabled: opacity < 1` (allocates FBOs at `opacity === 0`). Gate strictly on `opacity > 0 && opacity < 1` for fades, `shadowOpacity > 0` for fullscreen shadows, and `opacity > 0 && blur` for the visualiser.
-- **Service Polling & Cleanup Hygiene:** Use adaptive/backed-off polling intervals (`Tailscale`, `Manga`, `Novel`), stop background server processes and reset `serverReady = false` in `onRunningChanged` when a plugin toggle is disabled at runtime, and use a single shared timer (`Notifs.qml`) for list-wide updates instead of per-item timers.
+- **Service Polling & Cleanup Hygiene:** Use adaptive/backed-off polling intervals (`Tailscale`), stop background server processes in `Component.onDestruction` / `onRunningChanged` when a plugin is disabled at runtime, and use a single shared timer (`Notifs.qml`) for list-wide updates instead of per-item timers.
 - **Profiling & Multi-Scale Verification:** Verify idle threads with `ps -L` (`QSGRenderThread` ~0.0% idle) and memory via `smaps_rollup` (`Rss`/`Pss`/`Private_Dirty`); visually test scaling across `0.8x`/`1.0x`/`1.25x`/`1.5x` plus `ignoreDisplayScale=false` using `grim` and trap-guarded `ipc call lock lock`/`unlock`.
 

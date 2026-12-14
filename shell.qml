@@ -9,6 +9,7 @@ import "modules/drawers"
 import "modules/background"
 import "modules/areapicker"
 import "modules/lock"
+import "modules/plugins"
 import "components"
 import "modules/polkit"
 import QtQuick
@@ -55,6 +56,7 @@ ShellRoot {
 
     GSFLoader {}
     ServiceLoader {}
+    PluginHost {}
 
     Background {}
     Drawers {}

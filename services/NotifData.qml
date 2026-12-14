@@ -187,22 +187,7 @@ QtObject {
 
     function updateTimeStr(): void {
         const diff = Date.now() - time.getTime();
-        const m = Math.floor(diff / 60000);
-        ageMins = m;
-
-        if (m < 1) {
-            timeStrTimer.interval = 5000;
-        } else {
-            const h = Math.floor(m / 60);
-            const d = Math.floor(h / 24);
-
-            if (d > 0)
-                timeStrTimer.interval = 3600000;
-            else if (h > 0)
-                timeStrTimer.interval = 300000;
-            else
-                timeStrTimer.interval = m < 10 ? 30000 : 60000;
-        }
+        ageMins = Math.floor(diff / 60000);
     }
 
     function maybeTriggerDummyImageLoader(): void {

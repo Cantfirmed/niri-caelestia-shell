@@ -16,40 +16,82 @@ ColumnLayout {
     required property PopoutState popouts
     property var network: null
     property bool isClosing: false
+    property bool showPassword: false
 
     readonly property bool shouldBeVisible: root.popouts.currentName === "wirelesspassword"
+
+    function resolveNetworkFromSibling(): void {
+        const contentContainer = root.parent?.parent;
+        if (contentContainer && contentContainer.children) {
+            for (let i = 0; i < contentContainer.children.length; i++) {
+                const c = contentContainer.children[i];
+                if (c && c.name === "network" && c.item && c.item.passwordNetwork) {
+                    root.network = c.item.passwordNetwork;
+                    return;
+                }
+            }
+        }
+    }
 
     function checkConnectionStatus(): void {
         if (!root.shouldBeVisible || !connectButton.connecting) {
             return;
         }
 
-        // Check if we're connected to the target network (case-insensitive SSID comparison)
         const isConnected = root.network && Nmcli.active && Nmcli.active.ssid && Nmcli.active.ssid.toLowerCase().trim() === root.network.ssid.toLowerCase().trim();
 
         if (isConnected) {
-            // Successfully connected - give it a moment for network list to update
-            // Use Timer for actual delay
             connectionSuccessTimer.start();
             return;
         }
 
-        // Check for connection failures - if pending connection was cleared but we're not connected
         if (Nmcli.pendingConnection === null && connectButton.connecting) {
-            // Wait a bit more before giving up (allow time for connection to establish)
             if (connectionMonitor.repeatCount > 10) {
-                connectionMonitor.stop();
-                connectButton.connecting = false;
-                connectButton.hasError = true;
-                connectButton.enabled = true;
-                connectButton.text = Tr.tr("Connect");
-                passwordContainer.passwordBuffer = "";
-                // Delete the failed connection
-                if (root.network && root.network.ssid) {
-                    Nmcli.forgetNetwork(root.network.ssid);
-                }
+                failConnection();
             }
         }
+    }
+
+    function failConnection(): void {
+        connectionMonitor.stop();
+        connectButton.connecting = false;
+        connectButton.hasError = true;
+        passwordField.isError = true;
+        passwordField.forceActiveFocus();
+        if (root.network && root.network.ssid) {
+            Nmcli.forgetNetwork(root.network.ssid);
+        }
+    }
+
+    function submit(): void {
+        if (!root.network || connectButton.connecting) {
+            return;
+        }
+
+        const password = passwordField.text;
+        if (!password || password.length === 0) {
+            passwordField.isError = true;
+            passwordField.forceActiveFocus();
+            return;
+        }
+
+        connectButton.hasError = false;
+        passwordField.isError = false;
+        connectButton.connecting = true;
+
+        NetworkConnection.connectWithPassword(root.network, password, result => {
+            if (!connectButton.connecting) {
+                return;
+            }
+
+            if (result && result.success) {
+                root.closeDialog();
+            } else {
+                root.failConnection();
+            }
+        });
+
+        connectionMonitor.start();
     }
 
     function closeDialog(): void {
@@ -58,13 +100,13 @@ ColumnLayout {
         }
 
         isClosing = true;
-        passwordContainer.passwordBuffer = "";
+        passwordField.text = "";
+        passwordField.isError = false;
+        showPassword = false;
         connectButton.connecting = false;
         connectButton.hasError = false;
-        connectButton.text = Tr.tr("Connect");
         connectionMonitor.stop();
 
-        // Return to network popout
         if (root.popouts.currentName === "wirelesspassword") {
             root.popouts.currentName = "network";
         }
@@ -79,14 +121,18 @@ ColumnLayout {
 
     Component.onCompleted: {
         if (shouldBeVisible) {
-            // Use Timer for actual delay to ensure dialog is fully rendered
+            resolveNetworkFromSibling();
             focusTimer.start();
         }
     }
 
     onShouldBeVisibleChanged: {
         if (shouldBeVisible) {
-            // Use Timer for actual delay to ensure dialog is fully rendered
+            isClosing = false;
+            passwordField.text = "";
+            passwordField.isError = false;
+            connectButton.hasError = false;
+            resolveNetworkFromSibling();
             focusTimer.start();
         }
     }
@@ -96,18 +142,8 @@ ColumnLayout {
     Connections {
         function onCurrentNameChanged() {
             if (root.popouts.currentName === "wirelesspassword") {
-                // Update network when popout becomes active
                 Qt.callLater(() => {
-                    // Try to get network from parent Content's networkPopout
-                    const content = root.parent?.parent?.parent || root.parent?.parent;
-                    if (content) {
-                        const networkPopout = content.children.find(c => c.name === "network");
-                        if (networkPopout && networkPopout.item) {
-                            root.network = networkPopout.item.passwordNetwork;
-                        }
-                    }
-                    // Force focus to password container when popout becomes active
-                    // Use Timer for actual delay to ensure dialog is fully rendered
+                    root.resolveNetworkFromSibling();
                     focusTimer.start();
                 });
             }
@@ -119,14 +155,13 @@ ColumnLayout {
     Timer {
         id: focusTimer
 
-        interval: 150
+        interval: 80
         onTriggered: {
-            const win = root.window;
+            const win = root.QsWindow.window;
             if (win && win.requestActivate) {
                 win.requestActivate();
             }
-            root.forceActiveFocus();
-            passwordContainer.forceActiveFocus();
+            passwordField.forceActiveFocus();
         }
     }
 
@@ -220,15 +255,7 @@ ColumnLayout {
                 repeat: true
                 onTriggered: {
                     attempts++;
-                    // Keep trying to get network from Network component
-                    const content = root.parent?.parent?.parent || root.parent?.parent;
-                    if (content) {
-                        const networkPopout = content.children.find(c => c.name === "network");
-                        if (networkPopout && networkPopout.item && networkPopout.item.passwordNetwork) {
-                            root.network = networkPopout.item.passwordNetwork;
-                        }
-                    }
-                    // Stop if we got it or after 20 attempts (1 second)
+                    root.resolveNetworkFromSibling();
                     if ((root.network && root.network.ssid) || attempts >= 20) {
                         stop();
                         attempts = 0;
@@ -262,213 +289,37 @@ ColumnLayout {
                 Layout.maximumWidth: parent.width - Tokens.padding.extraLargeIncreased
             }
 
-            FocusScope {
-                id: passwordContainer
-
-                property string passwordBuffer: ""
-
-                objectName: "passwordContainer"
-                Layout.topMargin: Tokens.spacing.largeIncreased
+            RowLayout {
+                Layout.topMargin: Tokens.spacing.small
                 Layout.fillWidth: true
-                implicitHeight: Math.max(Math.round(48 * Tokens.uiScale), charList.implicitHeight + Tokens.padding.medium * 2)
-                focus: true
-                activeFocusOnTab: true
+                spacing: Tokens.spacing.small
 
-                Component.onCompleted: {
-                    if (root.shouldBeVisible) {
-                        // Use Timer for actual delay to ensure focus works correctly
-                        passwordFocusTimer.start();
-                    }
-                }
+                StyledTextField {
+                    id: passwordField
 
-                Keys.onPressed: event => {
-                    // Ensure we have focus when receiving keyboard input
-                    if (!activeFocus) {
-                        forceActiveFocus();
-                    }
+                    Layout.fillWidth: true
+                    enabled: !connectButton.connecting
+                    placeholderText: Tr.tr("Password")
+                    leadingIcon: "key"
+                    echoMode: root.showPassword ? TextInput.Normal : TextInput.Password
+                    errorText: connectButton.hasError ? Tr.tr("Check password and try again") : Tr.tr("Password is required")
 
-                    if (event.key === Qt.Key_Escape) {
-                        event.accepted = false;
-                        closeDialog();
-                    }
-
-                    // Clear error when user starts typing
-                    if (connectButton.hasError && event.text && event.text.length > 0) {
-                        connectButton.hasError = false;
-                    }
-
-                    if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
-                        if (connectButton.enabled) {
-                            connectButton.clicked();
-                        }
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Backspace) {
-                        if (event.modifiers & Qt.ControlModifier) {
-                            passwordBuffer = "";
-                        } else {
-                            passwordBuffer = passwordBuffer.slice(0, -1);
-                        }
-                        event.accepted = true;
-                    } else if (event.text && event.text.length > 0) {
-                        if (event.key === Qt.Key_Tab) {
-                            event.accepted = false;
-                            return;
-                        }
-                        passwordBuffer += event.text;
-                        event.accepted = true;
-                    }
-                }
-
-                Connections {
-                    function onShouldBeVisibleChanged(): void {
-                        if (root.shouldBeVisible) {
-                            // Use Timer for actual delay to ensure focus works correctly
-                            passwordFocusTimer.start();
-                            passwordContainer.passwordBuffer = "";
+                    onTextEdited: {
+                        if (connectButton.hasError)
                             connectButton.hasError = false;
-                        }
                     }
-
-                    target: root
+                    onAccepted: root.submit()
+                    Keys.onEscapePressed: root.closeDialog()
                 }
 
-                Timer {
-                    id: passwordFocusTimer
-
-                    interval: 50
-                    onTriggered: {
-                        passwordContainer.forceActiveFocus();
-                    }
-                }
-
-                StyledRect {
-                    anchors.fill: parent
-                    radius: Tokens.rounding.large
-                    color: passwordContainer.activeFocus ? Qt.lighter(Colours.tPalette.m3surfaceContainer, 1.05) : Colours.tPalette.m3surfaceContainer
-                    border.width: passwordContainer.activeFocus || connectButton.hasError ? 4 : (root.shouldBeVisible ? 1 : 0)
-                    border.color: {
-                        if (connectButton.hasError) {
-                            return Colours.palette.m3error;
-                        }
-                        if (passwordContainer.activeFocus) {
-                            return Colours.palette.m3primary;
-                        }
-                        return root.shouldBeVisible ? Colours.palette.m3outline : "transparent";
-                    }
-
-                    Behavior on border.color {
-                        CAnim {}
-                    }
-
-                    Behavior on border.width {
-                        CAnim {}
-                    }
-
-                    Behavior on color {
-                        CAnim {}
-                    }
-                }
-
-                StateLayer {
-                    hoverEnabled: false
-                    cursorShape: Qt.IBeamCursor
-                    radius: Tokens.rounding.large
-                    onClicked: passwordContainer.forceActiveFocus()
-                }
-
-                StyledText {
-                    id: placeholder
-
-                    anchors.centerIn: parent
-                    text: Tr.tr("Password")
-                    color: Colours.palette.m3outline
-                    font: Tokens.font.mono.medium
-                    opacity: passwordContainer.passwordBuffer ? 0 : 1
-
-                    Behavior on opacity {
-                        Anim {
-                            type: Anim.DefaultEffects
-                        }
-                    }
-                }
-
-                ListView {
-                    id: charList
-
-                    readonly property int fullWidth: count * (implicitHeight + spacing) - spacing
-
-                    anchors.centerIn: parent
-                    implicitWidth: fullWidth
-                    implicitHeight: Tokens.font.body.medium.pointSize
-
-                    orientation: Qt.Horizontal
-                    spacing: Tokens.spacing.extraSmall
-                    interactive: false
-
-                    model: ScriptModel {
-                        values: passwordContainer.passwordBuffer.split("")
-                    }
-
-                    delegate: StyledRect {
-                        id: ch
-
-                        implicitWidth: implicitHeight
-                        implicitHeight: charList.implicitHeight
-
-                        color: Colours.palette.m3onSurface
-                        radius: Tokens.rounding.medium / 2
-
-                        opacity: 0
-                        scale: 0
-                        Component.onCompleted: {
-                            opacity = 1;
-                            scale = 1;
-                        }
-                        ListView.onRemove: removeAnim.start()
-
-                        SequentialAnimation {
-                            id: removeAnim
-
-                            PropertyAction {
-                                target: ch
-                                property: "ListView.delayRemove"
-                                value: true
-                            }
-                            ParallelAnimation {
-                                Anim {
-                                    type: Anim.DefaultEffects
-                                    target: ch
-                                    property: "opacity"
-                                    to: 0
-                                }
-                                Anim {
-                                    target: ch
-                                    property: "scale"
-                                    to: 0.5
-                                }
-                            }
-                            PropertyAction {
-                                target: ch
-                                property: "ListView.delayRemove"
-                                value: false
-                            }
-                        }
-
-                        Behavior on opacity {
-                            Anim {
-                                type: Anim.DefaultEffects
-                            }
-                        }
-
-                        Behavior on scale {
-                            Anim {
-                                type: Anim.FastSpatial
-                            }
-                        }
-                    }
-
-                    Behavior on implicitWidth {
-                        Anim {}
+                IconButton {
+                    Layout.alignment: Qt.AlignTop
+                    Layout.topMargin: Math.max(0, Math.round((passwordField.implicitHeight - passwordField.supportingTextOffset - implicitHeight) / 2))
+                    type: IconButton.Tonal
+                    icon: root.showPassword ? "visibility_off" : "visibility"
+                    onClicked: {
+                        root.showPassword = !root.showPassword;
+                        passwordField.forceActiveFocus();
                     }
                 }
             }
@@ -500,65 +351,10 @@ ColumnLayout {
                     Layout.minimumHeight: Tokens.font.body.medium.pointSize + Tokens.padding.medium * 2
                     inactiveColour: Colours.palette.m3primary
                     inactiveOnColour: Colours.palette.m3onPrimary
-                    text: Tr.tr("Connect")
-                    enabled: passwordContainer.passwordBuffer.length > 0 && !connecting
+                    text: connecting ? Tr.tr("Connecting...") : Tr.tr("Connect")
+                    disabled: passwordField.text.length === 0 || connecting
 
-                    onClicked: {
-                        if (!root.network || connecting) {
-                            return;
-                        }
-
-                        const password = passwordContainer.passwordBuffer;
-                        if (!password || password.length === 0) {
-                            return;
-                        }
-
-                        // Clear any previous error
-                        hasError = false;
-
-                        // Set connecting state
-                        connecting = true;
-                        enabled = false;
-                        text = Tr.tr("Connecting...");
-
-                        // Connect to network
-                        NetworkConnection.connectWithPassword(root.network, password, result => {
-                            if (!connecting) {
-                                return;
-                            }
-
-                            if (result && result.success) {
-                                root.closeDialog();
-                            } else if (result && result.needsPassword) {
-                                // Shouldn't happen since we provided password
-                                connectionMonitor.stop();
-                                connecting = false;
-                                hasError = true;
-                                enabled = true;
-                                text = Tr.tr("Connect");
-                                passwordContainer.passwordBuffer = "";
-                                // Delete the failed connection
-                                if (root.network && root.network.ssid) {
-                                    Nmcli.forgetNetwork(root.network.ssid);
-                                }
-                            } else {
-                                // Connection failed immediately - show error
-                                connectionMonitor.stop();
-                                connecting = false;
-                                hasError = true;
-                                enabled = true;
-                                text = Tr.tr("Connect");
-                                passwordContainer.passwordBuffer = "";
-                                // Delete the failed connection
-                                if (root.network && root.network.ssid) {
-                                    Nmcli.forgetNetwork(root.network.ssid);
-                                }
-                            }
-                        });
-
-                        // Start monitoring connection
-                        connectionMonitor.start();
-                    }
+                    onClicked: root.submit()
                 }
             }
         }
@@ -590,18 +386,12 @@ ColumnLayout {
 
         interval: 500
         onTriggered: {
-            // Double-check connection is still active
             if (root.shouldBeVisible && Nmcli.active && Nmcli.active.ssid) {
                 const stillConnected = Nmcli.active.ssid.toLowerCase().trim() === root.network.ssid.toLowerCase().trim();
                 if (stillConnected) {
                     connectionMonitor.stop();
                     connectButton.connecting = false;
-                    connectButton.text = Tr.tr("Connect");
-                    // Return to network popout on successful connection
-                    if (root.popouts.currentName === "wirelesspassword") {
-                        root.popouts.currentName = "network";
-                    }
-                    closeDialog();
+                    root.closeDialog();
                 }
             }
         }
@@ -616,18 +406,10 @@ ColumnLayout {
 
         function onConnectionFailed(ssid: string) {
             if (root.shouldBeVisible && root.network && root.network.ssid === ssid && connectButton.connecting) {
-                connectionMonitor.stop();
-                connectButton.connecting = false;
-                connectButton.hasError = true;
-                connectButton.enabled = true;
-                connectButton.text = Tr.tr("Connect");
-                passwordContainer.passwordBuffer = "";
-                // Delete the failed connection
-                Nmcli.forgetNetwork(ssid);
+                root.failConnection();
             }
         }
 
         target: Nmcli
     }
 }
-

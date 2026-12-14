@@ -14,27 +14,26 @@ ColumnLayout {
     required property var lock
     readonly property real fontScale: Math.max(0.5, Config.appearance.font.scale)
     readonly property real centerScale: {
-        const ref = root.height > 0 ? root.height / (976 * Tokens.uiScale) : ((lock.screen?.height ?? 1440) / Tokens.uiScale) / 1440;
+        const ref = parent.height / (976 * Tokens.uiScale);
         return Math.max(0.45, Math.min(1, ref));
     }
     readonly property real clockScale: centerScale * Math.min(1.1, fontScale) / fontScale
     readonly property int centerWidth: {
-        const scaled = Math.round(Tokens.sizes.lock.centerWidth * centerScale);
-        const maxFromParent = parent && parent.width > 0 ? Math.round(parent.width * 0.45) : scaled;
-        return Math.min(scaled, maxFromParent);
+        const scaled = Math.round(Tokens.sizes.lock.centerWidth * Math.max(0.6, centerScale));
+        return Math.min(scaled, parent.width);
     }
     readonly property int fixedChildrenHeight: clock.implicitHeight + dateText.implicitHeight
         + passwordInput.implicitHeight + stateMessage.implicitHeight + sessionRow.implicitHeight
         + clock.Layout.topMargin + clock.Layout.bottomMargin
         + sessionRow.Layout.topMargin + sessionRow.Layout.bottomMargin
         + spacing * 7
-    readonly property int maxProfileHeight: Math.max(Math.round(64 * Tokens.uiScale), root.height - fixedChildrenHeight - profilePic.Layout.topMargin - profilePic.Layout.bottomMargin)
+    readonly property int maxProfileHeight: Math.max(Math.round(64 * Tokens.uiScale), parent.height - fixedChildrenHeight - profilePic.Layout.topMargin - profilePic.Layout.bottomMargin)
 
     Layout.preferredWidth: centerWidth
     Layout.fillWidth: false
     Layout.fillHeight: true
 
-    spacing: Math.min(Math.round(Tokens.spacing.largeIncreased * centerScale), Math.max(4, Math.round(root.height * 0.02)))
+    spacing: Math.min(Math.round(Tokens.spacing.largeIncreased * centerScale), Math.max(4, Math.round(parent.height * 0.02)))
 
     // Top flex spacer to push the content down and center it vertically
     Item {
@@ -42,13 +41,21 @@ ColumnLayout {
         Layout.preferredHeight: 1
     }
 
-    Clock {
+    Item {
         id: clock
 
-        Layout.alignment: Qt.AlignHCenter
+        Layout.fillWidth: true
         Layout.topMargin: Math.round(Tokens.padding.large * root.centerScale)
         Layout.bottomMargin: Math.round(Tokens.spacing.medium * root.centerScale)
-        centerScale: root.clockScale
+        implicitHeight: Math.ceil(digits.implicitHeight * digits.scale)
+
+        Clock {
+            id: digits
+
+            anchors.centerIn: parent
+            centerScale: root.clockScale
+            scale: Math.min(1, root.centerWidth / Math.max(1, implicitWidth))
+        }
     }
 
     StyledText {
@@ -71,7 +78,7 @@ ColumnLayout {
         Layout.topMargin: Math.round(Tokens.spacing.extraLarge * root.centerScale)
         Layout.bottomMargin: Math.round(Tokens.spacing.large * root.centerScale)
         centerWidth: root.centerWidth
-        maxHeight: root.height > 0 ? root.maxProfileHeight : -1
+        maxHeight: root.maxProfileHeight
     }
 
     PasswordInput {

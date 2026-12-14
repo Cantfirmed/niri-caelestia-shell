@@ -132,7 +132,9 @@ Singleton {
             return false;
         }
 
-        return command.includes(root.nmcliCommandWifi) || command.includes(root.nmcliCommandConnection);
+        const isWifiConnect = command.includes(root.nmcliCommandWifi) && command.includes("connect");
+        const isConnUp = command.includes(root.nmcliCommandConnection) && command.includes("up");
+        return isWifiConnect || isConnUp;
     }
 
     function parseDeviceStatusOutput(output: string, filterType: string): list<var> {
@@ -1570,7 +1572,7 @@ Singleton {
     Timer {
         id: connectionCheckTimer
 
-        interval: 4000
+        interval: 20000
         onTriggered: {
             if (root.pendingConnection) {
                 const connected = root.active && root.active.ssid === root.pendingConnection.ssid;
@@ -1845,9 +1847,15 @@ Singleton {
 
                     const needsPassword = cmdIsConnection && root.detectPasswordRequired(error);
 
-                    if (!success && cmdIsConnection && root.pendingConnection) {
+                    if (cmdIsConnection && root.pendingConnection) {
                         const failedSsid = root.pendingConnection.ssid;
-                        root.connectionFailed(failedSsid);
+                        connectionCheckTimer.stop();
+                        immediateCheckTimer.stop();
+                        immediateCheckTimer.checkCount = 0;
+                        root.pendingConnection = null;
+                        if (!success) {
+                            root.connectionFailed(failedSsid);
+                        }
                     }
 
                     callbackCalled = true;

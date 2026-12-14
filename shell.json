@@ -483,7 +483,6 @@
     "mediaGif": "root:/assets/bongocat.gif"
   },
   "extra": {
-    "manga": true,
-    "novel": true
+    "plugins": true
   }
 }

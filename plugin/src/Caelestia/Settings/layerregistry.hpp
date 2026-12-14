@@ -8,9 +8,9 @@
 
 namespace caelestia::settings {
 
-// Derived from Node and has ctor(path, fallback, parent)
+// Derived from Node and has ctor(path, fallback, parent, layer name)
 template <typename T>
-concept LayerType = std::derived_from<T, Node> && std::constructible_from<T, const QString&, T*, QObject*>;
+concept LayerType = std::derived_from<T, Node> && std::constructible_from<T, const QString&, T*, QObject*, const QString&>;
 
 template <LayerType T> class LayerRegistry {
 public:
@@ -67,7 +67,7 @@ template <LayerType T> T* LayerRegistry<T>::get(const QString& name, T* fallback
     if (created)
         *created = true;
 
-    auto* const layer = new T(pathFor(name), fallback, m_parent);
+    auto* const layer = new T(pathFor(name), fallback, m_parent, name);
     m_layers.insert(name, layer);
     return layer;
 }

@@ -17,6 +17,7 @@ ConnectedRect {
     property alias description: descriptionLabel.text
     property string statusText
     property bool actionVisible
+    property bool hasError
     property alias checked: toggle.checked
     property alias disabled: stateLayer.disabled
 
@@ -48,7 +49,7 @@ ConnectedRect {
 
             Layout.alignment: Qt.AlignVCenter
 
-            color: root.checked ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+            color: root.hasError ? Colours.palette.m3error : (root.checked ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant)
             fontStyle: Tokens.font.icon.medium
             fill: 1
 
@@ -76,7 +77,7 @@ ConnectedRect {
 
                 Layout.fillWidth: true
                 visible: text
-                color: Colours.palette.m3outline
+                color: root.hasError ? Colours.palette.m3error : Colours.palette.m3outline
                 font: Tokens.font.label.small
                 elide: Text.ElideRight
             }
@@ -86,7 +87,7 @@ ConnectedRect {
             Layout.alignment: Qt.AlignVCenter
             visible: text
             text: root.statusText
-            color: Colours.palette.m3outline
+            color: root.hasError ? Colours.palette.m3error : Colours.palette.m3outline
             font: Tokens.font.label.small
         }
 
@@ -105,6 +106,7 @@ ConnectedRect {
 
             Layout.alignment: Qt.AlignVCenter
             cLayer: 2
+            enabled: !root.disabled
 
             onToggled: root.toggled(checked)
         }

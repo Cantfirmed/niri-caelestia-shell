@@ -133,7 +133,8 @@ IMPL_INT(ScaledUtilitiesTokens, width)
 IMPL_INT(ScaledUtilitiesTokens, toastWidth)
 
 IMPL_SCALED_CLASS(ScaledLockTokens, LockTokens)
-IMPL_SCALED_REAL(ScaledLockTokens, heightMult)
+// Screen fractions already operate on logical dimensions; only scale pixel lengths.
+IMPL_UNSCALED_REAL(ScaledLockTokens, heightMult)
 IMPL_UNSCALED_REAL(ScaledLockTokens, ratio)
 IMPL_INT(ScaledLockTokens, centerWidth)
 IMPL_INT(ScaledLockTokens, showWeatherDetailsHeight)
@@ -150,7 +151,7 @@ IMPL_SCALED_REAL(ScaledWInfoTokens, heightMult)
 IMPL_SCALED_REAL(ScaledWInfoTokens, detailsWidth)
 
 IMPL_SCALED_CLASS(ScaledNexusTokens, NexusTokens)
-IMPL_SCALED_REAL(ScaledNexusTokens, heightMult)
+IMPL_UNSCALED_REAL(ScaledNexusTokens, heightMult)
 IMPL_UNSCALED_REAL(ScaledNexusTokens, ratio)
 IMPL_INT(ScaledNexusTokens, minWidth)
 IMPL_INT(ScaledNexusTokens, minHeight)

@@ -1,0 +1,17 @@
+{
+  "id": "hello-plugin",
+  "name": "Hello Plugin",
+  "version": "1.0.0",
+  "description": "Minimal drop-in plugin example with persistent settings and IPC",
+  "author": "niri-caelestia",
+  "category": "Examples",
+  "icon": "waving_hand",
+  "defaultEnabled": true,
+  "service": "Service.qml",
+  "panel": {
+    "entry": "Panel.qml",
+    "position": "center",
+    "keyboardFocus": "exclusive",
+    "shortcutHint": "ipc call plugins toggle hello-plugin"
+  }
+}

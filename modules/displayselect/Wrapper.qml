@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import qs.components
 import Caelestia.Config
 import qs.services
+import qs.utils
 import Quickshell
 import QtQuick
 
@@ -37,6 +38,16 @@ Item {
         }
     }
 
+    Timer {
+        id: executionTimer
+        interval: 300 // Allow overlay to fade out completely before triggering layout change
+        repeat: false
+        property string pendingMode
+        onTriggered: {
+            Quickshell.execDetached([Paths.absolutePath("~/.config/niri/niri-display.py"), pendingMode]);
+        }
+    }
+
     Loader {
         id: content
         anchors.centerIn: parent
@@ -44,6 +55,10 @@ Item {
 
         sourceComponent: Content {
             visibilities: root.visibilities
+            onModeSelected: mode => {
+                executionTimer.pendingMode = mode;
+                executionTimer.restart();
+            }
         }
     }
 }

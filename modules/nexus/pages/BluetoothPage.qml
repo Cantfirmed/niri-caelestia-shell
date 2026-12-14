@@ -32,10 +32,7 @@ PageBase {
             font: Tokens.font.body.medium
             horizontalPadding: Tokens.padding.largeIncreased
             checked: root.btEnabled
-            onToggled: {
-                if (root.adapter)
-                    root.adapter.enabled = checked;
-            }
+            onToggled: BluetoothAudio.setAdapterEnabled(checked)
         }
 
         ItemList {
@@ -53,8 +50,11 @@ PageBase {
                 id: device
 
                 required property BluetoothDevice modelData
-                readonly property bool connected: modelData && modelData.state === BluetoothDeviceState.Connected // qmllint disable unresolved-type
-                readonly property bool loading: modelData && (modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting) // qmllint disable unresolved-type
+                readonly property bool connected: modelData ? (modelData.connected || modelData.state === BluetoothDeviceState.Connected) : false // qmllint disable unresolved-type
+                readonly property bool loading: BluetoothAudio.isDeviceBusy(modelData)
+                readonly property string busyLabel: BluetoothAudio.deviceBusyLabel(modelData)
+                readonly property string devErr: BluetoothAudio.deviceError(modelData)
+                readonly property var btCard: BluetoothAudio.getCardForDevice(modelData)
                 property real textOpacity: loading ? 0.5 : 1
 
                 anchors.left: savedList.list.contentItem.left
@@ -74,7 +74,7 @@ PageBase {
                     onClicked: {
                         if (!device.modelData || device.loading)
                             return;
-                        device.modelData.connected = !device.connected;
+                        BluetoothAudio.toggleDevice(device.modelData);
                     }
                 }
 
@@ -124,14 +124,24 @@ PageBase {
                         StyledText {
                             Layout.fillWidth: true
                             text: {
+                                if (device.loading)
+                                    return device.busyLabel || Tr.tr("Working…");
+                                if (device.devErr.length > 0)
+                                    return device.devErr;
                                 if (!device.connected)
                                     return Tr.trCtx("Saved", "bluetooth device state");
+                                const parts = [];
                                 if (device.modelData?.batteryAvailable)
-                                    // TRANSLATORS: %1 = battery level, already formatted as a percentage
-                                    return Tr.trCtx("Connected • %1", "bluetooth device state with battery").arg(Strings.percentOne(device.modelData.battery));
-                                return Tr.trCtx("Connected", "bluetooth device state");
+                                    parts.push(Tr.trCtx("Connected • %1", "bluetooth device state with battery").arg(Strings.percentOne(device.modelData.battery)));
+                                else
+                                    parts.push(Tr.trCtx("Connected", "bluetooth device state"));
+                                if (device.btCard?.activeCodecName)
+                                    parts.push(device.btCard.activeCodecName);
+                                else if (BluetoothAudio.isAudioDevice(device.modelData))
+                                    parts.push(Tr.tr("No audio profile"));
+                                return parts.join(" • ");
                             }
-                            color: Colours.palette.m3outline
+                            color: device.devErr.length > 0 ? Colours.palette.m3error : Colours.palette.m3outline
                             font: Tokens.font.label.small
                             elide: Text.ElideRight
                             animate: true

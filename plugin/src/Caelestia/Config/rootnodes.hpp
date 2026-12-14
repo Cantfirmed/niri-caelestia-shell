@@ -54,7 +54,7 @@ class ConfigRoot : public settings::RootNode {
 
 
 public:
-    explicit ConfigRoot(const QString& path, ConfigRoot* fallback = nullptr, QObject* parent = nullptr);
+    explicit ConfigRoot(const QString& path, ConfigRoot* fallback, QObject* parent, const QString& screen);
 
     [[nodiscard]] const ScaledSizeTokens* scaledSizes() const { return m_scaledSizes; }
 
@@ -63,6 +63,7 @@ private:
     void bindTokens();
     void updateDisplayScale();
 
+    const QString m_screen;
     ScaledSizeTokens* m_scaledSizes = new ScaledSizeTokens(this);
 };
 
@@ -74,7 +75,7 @@ class TokensRoot : public settings::RootNode {
     CONFIG_SUBOBJECT(SizeTokens, sizes)
 
 public:
-    explicit TokensRoot(const QString& path, TokensRoot* fallback = nullptr, QObject* parent = nullptr);
+    explicit TokensRoot(const QString& path, TokensRoot* fallback, QObject* parent, const QString& screen);
 
     Q_INVOKABLE void setScreenScale(const QString& screen, qreal scale);
     [[nodiscard]] qreal screenScale(const QString& screen) const;

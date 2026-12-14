@@ -8,8 +8,7 @@ namespace caelestia::config {
 class ExtraConfig : public settings::ObjectNode {
     CONFIG_NODE(ExtraConfig, settings::ObjectNode)
 
-    CONFIG_PROPERTY(bool, manga, true)
-    CONFIG_PROPERTY(bool, novel, true)
+    CONFIG_PROPERTY(bool, plugins, true)
 };
 
 

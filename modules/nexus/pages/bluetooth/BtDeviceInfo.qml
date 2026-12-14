@@ -16,8 +16,10 @@ PageBase {
     id: root
 
     readonly property BluetoothDevice device: nState.selectedBtDevice
-    readonly property bool connected: device?.state === BluetoothDeviceState.Connected // qmllint disable unresolved-type
-    readonly property bool loading: device?.state === BluetoothDeviceState.Connecting || device?.state === BluetoothDeviceState.Disconnecting // qmllint disable unresolved-type
+    readonly property bool connected: device ? (device.connected || device.state === BluetoothDeviceState.Connected) : false // qmllint disable unresolved-type
+    readonly property bool loading: BluetoothAudio.isDeviceBusy(device)
+    readonly property string devErr: BluetoothAudio.deviceError(device)
+    readonly property var btCard: BluetoothAudio.getCardForDevice(device)
 
     readonly property string statusText: {
         if (!device)
@@ -105,7 +107,10 @@ PageBase {
                 implicitWidth: connectBtnContent.implicitWidth + Tokens.padding.extraLarge * 2
                 implicitHeight: connectBtnContent.implicitHeight + Tokens.padding.medium * 2
 
-                onClicked: root.device.connected = !root.connected
+                onClicked: {
+                    if (root.device)
+                        BluetoothAudio.toggleDevice(root.device);
+                }
 
                 AnimLoader {
                     id: connectBtnContent
@@ -145,6 +150,40 @@ PageBase {
                             animate: true
                         }
                     }
+                }
+            }
+        }
+
+        // Inline connection error banner
+        ConnectedRect {
+            visible: root.devErr.length > 0
+            Layout.fillWidth: true
+            Layout.bottomMargin: Tokens.spacing.medium
+            implicitHeight: errRow.implicitHeight + Tokens.padding.medium * 2
+            color: Colours.palette.m3errorContainer
+            first: true
+            last: true
+
+            RowLayout {
+                id: errRow
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: Tokens.padding.medium
+                spacing: Tokens.spacing.small
+
+                MaterialIcon {
+                    text: "error"
+                    color: Colours.palette.m3onErrorContainer
+                    fontStyle: Tokens.font.icon.small
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: root.devErr
+                    color: Colours.palette.m3onErrorContainer
+                    font: Tokens.font.body.small
+                    wrapMode: Text.Wrap
                 }
             }
         }

@@ -13,12 +13,12 @@ import qs.modules.utilities as Utilities
 import qs.modules.bar.popouts as BarPopouts
 import qs.modules.bar.calendar as BarCalendar
 import qs.modules.utilities.toasts as Toasts
-import qs.modules.manga as MangaModule
-import qs.modules.novel as NovelModule
+import qs.modules.plugins as Plugins
 import qs.modules.displayselect as DisplaySelect
 import qs.modules.soundpanel as SoundPanel
 import qs.modules.shaderselect as ShaderSelect
 import qs.modules.hotkeys as Hotkeys
+import qs.modules.tutorial as Tutorial
 
 Item {
     id: root
@@ -40,12 +40,12 @@ Item {
     readonly property alias utilities: utilities
     readonly property alias toasts: toasts
     readonly property alias sidebar: sidebar
-    readonly property alias manga: manga
-    readonly property alias novel: novel
+    readonly property alias pluginPanels: pluginPanels
     readonly property alias displayselect: displayselect
     readonly property alias soundpanel: soundpanel
     readonly property alias shaderselect: shaderselect
     readonly property alias hotkeys: hotkeys
+    readonly property alias tutorial: tutorial
     readonly property alias calendar: calendar
 
     anchors.fill: parent
@@ -167,20 +167,10 @@ Item {
         anchors.topMargin: -notifications.anchors.topMargin
     }
 
-    MangaModule.Wrapper {
-        id: manga
-        visibilities: root.screenState
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-    }
-
-    NovelModule.Wrapper {
-        id: novel
-        visibilities: root.screenState
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
+    Plugins.PluginPanels {
+        id: pluginPanels
+        screenState: root.screenState
+        anchors.fill: parent
     }
 
     DisplaySelect.Wrapper {
@@ -202,6 +192,12 @@ Item {
 
     Hotkeys.Wrapper {
         id: hotkeys
+        visibilities: root.screenState
+        anchors.fill: parent
+    }
+
+    Tutorial.Wrapper {
+        id: tutorial
         visibilities: root.screenState
         anchors.fill: parent
     }

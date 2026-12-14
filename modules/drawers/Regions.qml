@@ -82,13 +82,19 @@ Region {
     }
 
     R {
-        panel: root.panels.manga
+        panel: root.panels.pluginPanels.leftSlot
         width: panel.visible ? panel.width : 0
         height: panel.visible ? panel.height : 0
     }
 
     R {
-        panel: root.panels.novel
+        panel: root.panels.pluginPanels.rightSlot
+        width: panel.visible ? panel.width : 0
+        height: panel.visible ? panel.height : 0
+    }
+
+    R {
+        panel: root.panels.pluginPanels.overlaySlot
         width: panel.visible ? panel.width : 0
         height: panel.visible ? panel.height : 0
     }
@@ -113,6 +119,12 @@ Region {
 
     R {
         panel: root.panels.hotkeys
+        width: panel.visible ? panel.width : 0
+        height: panel.visible ? panel.height : 0
+    }
+
+    R {
+        panel: root.panels.tutorial
         width: panel.visible ? panel.width : 0
         height: panel.visible ? panel.height : 0
     }

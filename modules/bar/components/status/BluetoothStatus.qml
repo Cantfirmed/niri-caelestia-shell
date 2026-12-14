@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Bluetooth
 import Caelestia.Config
 import qs.components
+import qs.services
 import qs.utils
 
 Item {
@@ -32,6 +33,7 @@ Item {
                 if (layoutY >= (item.y - halfSpacing) && layoutY <= (item.y + item.height + halfSpacing)) {
                     const iconName = Icons.getBluetoothIcon(item.modelData?.icon);
                     if (iconName === "headphones" || iconName === "speaker" || (item.modelData?.icon && (item.modelData.icon.includes("head") || item.modelData.icon.includes("audio")))) {
+                        BluetoothAudio.selectCardForDevice(item.modelData);
                         return {
                             name: "btcodec",
                             item: item
@@ -91,7 +93,7 @@ Item {
                 fill: 1
 
                 SequentialAnimation on opacity {
-                    running: device.modelData?.state !== BluetoothDeviceState.Connected // qmllint disable unresolved-type
+                    running: device.visible && device.modelData?.state !== BluetoothDeviceState.Connected // qmllint disable unresolved-type
                     alwaysRunToEnd: true
                     loops: Animation.Infinite
 

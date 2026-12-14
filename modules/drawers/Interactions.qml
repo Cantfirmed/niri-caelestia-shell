@@ -84,7 +84,7 @@ CustomMouseArea {
             if (!calendarShortcutActive)
                 screenState.calendar = false;
 
-            if (!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) {
+            if (popouts.currentName !== "wirelesspassword" && (!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1)) {
                 popouts.hasCurrent = false;
                 bar.closeTray();
             }
@@ -260,8 +260,10 @@ CustomMouseArea {
             screenState.utilities = showUtilities;
         }
 
-        // Show popouts on hover
-        if (x < bar.implicitWidth) {
+        // Show popouts on hover (keep wirelesspassword open until explicitly dismissed)
+        if (popouts.hasCurrent && popouts.currentName === "wirelesspassword") {
+            return;
+        } else if (x < bar.implicitWidth) {
             bar.checkPopout(y);
         } else if ((!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) && !inLeftPanel(panels.popoutsWrapper, x, y)) {
             popouts.hasCurrent = false;

@@ -62,14 +62,15 @@ void saveFailed(ConfigKind kind, const QString& error, const QString& screen) {
 
 } // namespace detail
 
-ConfigRoot::ConfigRoot(const QString& path, ConfigRoot* fallback, QObject* parent)
-    : RootNode(path, fallback, parent) {
+ConfigRoot::ConfigRoot(const QString& path, ConfigRoot* fallback, QObject* parent, const QString& screen)
+    : RootNode(path, fallback, parent)
+    , m_screen(screen) {
     bindTokens();
-    qCDebug(lcConfig) << "Created config root for" << nameFor(key());
+    qCDebug(lcConfig) << "Created config root for" << nameFor(m_screen);
 }
 
 void ConfigRoot::bindTokens() {
-    qCDebug(lcConfig) << "Binding appearance to token values for" << nameFor(key());
+    qCDebug(lcConfig) << "Binding appearance to token values for" << nameFor(m_screen);
 
     auto* const tokens = TokensSingleton::instance()->appearance();
     m_appearance->rounding()->bindTokens(tokens->rounding());
@@ -77,23 +78,23 @@ void ConfigRoot::bindTokens() {
     m_appearance->padding()->bindTokens(tokens->padding());
     m_appearance->anim()->durations()->bindTokens(tokens->animDurations());
 
-    auto* const sizeTokens = key().isEmpty()
+    auto* const sizeTokens = m_screen.isEmpty()
                                  ? TokensSingleton::instance()->sizes()
-                                 : TokensSingleton::instance()->forScreen(key())->sizes();
+                                 : TokensSingleton::instance()->forScreen(m_screen)->sizes();
     m_scaledSizes->bind(sizeTokens);
 
     connect(m_appearance, &AppearanceConfig::ignoreDisplayScaleChanged, this, &ConfigRoot::updateDisplayScale);
     connect(TokensSingleton::instance(), &TokensRoot::screenScaleChanged, this,
         [this](const QString& screen, qreal) {
-            if (screen == key())
+            if (screen == m_screen)
                 updateDisplayScale();
         });
     updateDisplayScale();
 }
 
 void ConfigRoot::updateDisplayScale() {
-    const qreal s = (m_appearance->ignoreDisplayScale() && !key().isEmpty())
-                        ? TokensSingleton::instance()->screenScale(key())
+    const qreal s = (m_appearance->ignoreDisplayScale() && !m_screen.isEmpty())
+                        ? TokensSingleton::instance()->screenScale(m_screen)
                         : 1.0;
     const qreal ds = s > 0.0 ? (1.0 / s) : 1.0;
     m_appearance->rounding()->setDisplayScale(ds);
@@ -102,9 +103,9 @@ void ConfigRoot::updateDisplayScale() {
     m_scaledSizes->setScale(ds);
 }
 
-TokensRoot::TokensRoot(const QString& path, TokensRoot* fallback, QObject* parent)
+TokensRoot::TokensRoot(const QString& path, TokensRoot* fallback, QObject* parent, const QString& screen)
     : RootNode(path, fallback, parent) {
-    qCDebug(lcConfig) << "Created tokens root for" << nameFor(key());
+    qCDebug(lcConfig) << "Created tokens root for" << nameFor(screen);
 }
 
 void TokensRoot::setScreenScale(const QString& screen, qreal scale) {
@@ -143,7 +144,7 @@ qreal TokensRoot::screenScale(const QString& screen) const {
     }                                                                                                                  \
                                                                                                                        \
     Type::Type(QObject* parent)                                                                                        \
-        : Root(configDir() + u'/' + file, nullptr, parent)                                                             \
+        : Root(configDir() + u'/' + file, nullptr, parent, {})                                                         \
         , m_layers(monitorConfigDir(), file, this) {                                                                   \
         initLayer(this);                                                                                               \
     }                                                                                                                  \

@@ -20,8 +20,11 @@ Item {
 
     signal close
 
-    implicitWidth: Math.round(implicitHeight * Tokens.sizes.nexus.ratio)
-    implicitHeight: Math.round(nState.screen.height * Tokens.sizes.nexus.heightMult)
+    readonly property int availableWidth: Math.max(0, (nState.screen?.width ?? 0) - Tokens.padding.extraLarge * 2)
+    readonly property int availableHeight: Math.max(0, (nState.screen?.height ?? 0) - Tokens.padding.extraLarge * 2)
+
+    implicitWidth: Math.min(availableWidth, Math.max(Tokens.sizes.nexus.minWidth, Math.round(implicitHeight * Tokens.sizes.nexus.ratio)))
+    implicitHeight: Math.min(availableHeight, Math.max(Tokens.sizes.nexus.minHeight, Math.round((nState.screen?.height ?? 0) * Tokens.sizes.nexus.heightMult)))
 
     Behavior on blobColour {
         CAnim {}

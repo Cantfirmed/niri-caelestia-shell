@@ -153,6 +153,7 @@ ColumnLayout {
                             root.connectingToSsid = networkItem.modelData.ssid;
                             NetworkConnection.handleConnect(networkItem.modelData, null, network => {
                                 // Password is required - show password dialog
+                                root.connectingToSsid = "";
                                 root.passwordNetwork = network;
                                 root.showPasswordDialog = true;
                                 root.popouts.currentName = "wirelesspassword";
@@ -398,6 +399,11 @@ ColumnLayout {
         function onScanningChanged(): void {
             if (!Nmcli.scanning)
                 scanIcon.rotation = 0;
+        }
+
+        function onConnectionFailed(ssid: string): void {
+            if (root.connectingToSsid === ssid)
+                root.connectingToSsid = "";
         }
 
         target: Nmcli

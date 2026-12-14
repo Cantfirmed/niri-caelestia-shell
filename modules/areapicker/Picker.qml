@@ -26,6 +26,9 @@ MouseArea {
     property var hoveredClient: null
     property bool onClient: false
     property bool openSwappy: root.loader.openSwappy
+    property bool dragging: false
+    property bool capturing: false
+    property bool saving: false
 
     property real realBorderWidth: onClient ? borderWidth : 2
     property real realRounding: onClient ? rounding : 0
@@ -57,7 +60,7 @@ MouseArea {
     }
 
     function inToolbar(x: real, y: real): bool {
-        if (!toolbar || !toolbar.visible) return false;
+        if (!toolbar || !toolbar.visible || !toolbar.enabled) return false;
         return x >= toolbar.x && x <= toolbar.x + toolbar.width &&
                y >= toolbar.y && y <= toolbar.y + toolbar.height;
     }
@@ -171,15 +174,12 @@ MouseArea {
     }
 
     function triggerCapture(): void {
+        saving = true;
         if (root.loader.freeze) {
+            capturing = true;
             save();
         } else {
-            overlay.visible = false;
-            border.visible = false;
-            if (cursorIndicator) cursorIndicator.visible = false;
-            if (windowInfoBadge) windowInfoBadge.visible = false;
-            if (screenHintBadge) screenHintBadge.visible = false;
-            if (toolbar) toolbar.visible = false;
+            capturing = true;
             screencopy.visible = false;
             screencopy.active = true;
         }
@@ -269,7 +269,7 @@ MouseArea {
     opacity: 0
     hoverEnabled: true
     cursorShape: {
-        if (inToolbar(cursorX, cursorY)) return Qt.ArrowCursor;
+        if (!dragging && inToolbar(cursorX, cursorY)) return Qt.ArrowCursor;
         if (captureType === "window") return onClient ? Qt.PointingHandCursor : Qt.ArrowCursor;
         if (captureType === "screen") return Qt.PointingHandCursor;
         return Qt.BlankCursor;
@@ -285,16 +285,26 @@ MouseArea {
 
     onPressed: event => {
         if (inToolbar(event.x, event.y)) return;
+        dragging = true;
         ssx = event.x;
         ssy = event.y;
+        cursorX = event.x;
+        cursorY = event.y;
+        if (root.captureType === "area") {
+            onClient = false;
+            sx = ssx;
+            sy = ssy;
+            ex = ssx;
+            ey = ssy;
+        }
     }
 
     onPositionChanged: event => {
         cursorX = event.x;
         cursorY = event.y;
-        if (inToolbar(event.x, event.y)) return;
+        if (!dragging && inToolbar(event.x, event.y)) return;
 
-        if (pressed) {
+        if (pressed && dragging) {
             if (root.captureType === "area") {
                 onClient = false;
                 sx = ssx;
@@ -302,16 +312,22 @@ MouseArea {
                 ex = event.x;
                 ey = event.y;
             }
-        } else {
+        } else if (!pressed) {
             if (root.captureType === "window") {
                 checkClientRects(event.x, event.y);
             }
         }
     }
 
+    onCanceled: {
+        dragging = false;
+    }
+
     onReleased: event => {
+        const wasDragging = dragging;
+        dragging = false;
         if (closeAnim.running) return;
-        if (inToolbar(event.x, event.y)) return;
+        if (!wasDragging) return;
 
         if (root.loader.mode === "ocr" || root.loader.mode === "lens") {
             if (sw > 5 && sh > 5) {
@@ -416,7 +432,7 @@ MouseArea {
 
             onHasContentChanged: {
                 if (hasContent && !root.loader.freeze) {
-                    overlay.visible = border.visible = true;
+                    root.capturing = false;
                     root.save();
                 }
             }
@@ -430,7 +446,7 @@ MouseArea {
         x: root.cursorX - crosshair.width / 2
         y: root.cursorY - crosshair.height / 2
         z: 100
-        visible: root.captureType === "area" && !root.inToolbar(root.cursorX, root.cursorY)
+        visible: !root.capturing && !root.saving && !root.loader.closing && root.captureType === "area" && (root.dragging || !root.inToolbar(root.cursorX, root.cursorY))
 
         Rectangle {
             id: crosshair
@@ -482,7 +498,7 @@ MouseArea {
                         switch (root.loader.mode) {
                         case "ocr": return "document_scanner";
                         case "lens": return "image_search";
-                        default: return root.pressed ? "straighten" : "crop";
+                        default: return (root.pressed || root.dragging) ? "straighten" : "crop";
                         }
                     }
                     color: {
@@ -498,7 +514,7 @@ MouseArea {
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: {
-                        if (root.pressed && root.sw > 0 && root.sh > 0) {
+                        if ((root.pressed || root.dragging) && root.sw > 0 && root.sh > 0) {
                             return `${Math.round(root.sw)} × ${Math.round(root.sh)}`;
                         }
                         switch (root.loader.mode) {
@@ -524,7 +540,7 @@ MouseArea {
     Item {
         id: windowInfoBadge
 
-        visible: root.captureType === "window" && root.onClient && !root.pressed && root.sw > 0
+        visible: !root.capturing && !root.saving && !root.dragging && !root.loader.closing && root.captureType === "window" && root.onClient && root.sw > 0
         x: Math.max(16, Math.min(root.screen.width - width - 16, root.rsx + 16))
         y: root.rsy > 48 ? root.rsy - height - 8 : root.rsy + 16
         z: 110
@@ -589,7 +605,7 @@ MouseArea {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: toolbar.top
         anchors.bottomMargin: Tokens.spacing.medium
-        visible: root.captureType === "screen" && !root.pressed
+        visible: !root.capturing && !root.saving && !root.dragging && !root.loader.closing && root.captureType === "screen"
         z: 150
 
         radius: Tokens.rounding.full
@@ -629,13 +645,24 @@ MouseArea {
         anchors.bottomMargin: Tokens.spacing.extraLarge * 2
         z: 200
 
+        opacity: (root.dragging || root.capturing || root.saving || root.loader.closing) ? 0 : 1
+        visible: !root.capturing && !root.saving && opacity > 0
+        enabled: !root.dragging && !root.capturing && !root.saving && !root.loader.closing
+
         radius: Tokens.rounding.full
         color: Colours.palette.m3surfaceContainerHigh
         border.width: 1
         border.color: Colours.palette.m3outlineVariant
 
         implicitWidth: toolbarLayout.implicitWidth + Tokens.padding.medium * 2
-        implicitHeight: 52
+        implicitHeight: Math.max(Math.round(52 * Tokens.uiScale), toolbarLayout.implicitHeight + Tokens.padding.small * 2)
+
+        Behavior on opacity {
+            enabled: !root.capturing
+            Anim {
+                type: Anim.FastEffects
+            }
+        }
 
         RowLayout {
             id: toolbarLayout
@@ -725,8 +752,9 @@ MouseArea {
         id: overlay
 
         anchors.fill: parent
+        visible: !root.capturing
         color: Colours.palette.m3secondaryContainer
-        opacity: (root.captureType === "area" && root.sw === 0 && !root.pressed) ? 0.15 : 0.3
+        opacity: (root.captureType === "area" && root.sw === 0 && !root.pressed && !root.dragging) ? 0.15 : 0.3
 
         layer.enabled: true
         layer.effect: Mask {
@@ -757,7 +785,7 @@ MouseArea {
         id: border
 
         color: "transparent"
-        visible: root.sw > 0 && root.sh > 0
+        visible: !root.capturing && root.sw > 0 && root.sh > 0
         radius: root.realRounding > 0 ? root.realRounding + root.realBorderWidth : 0
         border.width: root.realBorderWidth
         border.color: Colours.palette.m3primary
@@ -779,25 +807,25 @@ MouseArea {
     }
 
     Behavior on rsx {
-        enabled: !root.pressed
+        enabled: !root.pressed && !root.dragging
 
         Anim {}
     }
 
     Behavior on rsy {
-        enabled: !root.pressed
+        enabled: !root.pressed && !root.dragging
 
         Anim {}
     }
 
     Behavior on sw {
-        enabled: !root.pressed
+        enabled: !root.pressed && !root.dragging
 
         Anim {}
     }
 
     Behavior on sh {
-        enabled: !root.pressed
+        enabled: !root.pressed && !root.dragging
 
         Anim {}
     }

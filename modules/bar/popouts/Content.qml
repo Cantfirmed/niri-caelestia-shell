@@ -120,7 +120,7 @@ Item {
                             if (passwordPopout.item && (networkPopout.item as Network)?.passwordNetwork) {
                                 (passwordPopout.item as WirelessPassword).network = (networkPopout.item as Network).passwordNetwork;
                             }
-                        }, 100);
+                        });
                     }
                 }
 
@@ -234,7 +234,7 @@ Item {
             if (shouldBeActive && cacheAfterFirstLoad)
                 keepActiveAfterOpen = true;
         }
-        readonly property real placeholderWidth: name === "network" || name === "vpn" ? Tokens.sizes.bar.networkWidth : name === "audio" ? Tokens.sizes.bar.audioWidth : name === "battery" ? Tokens.sizes.bar.batteryWidth : name === "kblayout" ? Tokens.sizes.bar.kbLayoutWidth : name === "activewindow" ? Math.round(350 * Tokens.uiScale) : name === "lockstatus" ? Math.round(240 * Tokens.uiScale) : Math.round(300 * Tokens.uiScale)
+        readonly property real placeholderWidth: name === "network" || name === "vpn" ? Tokens.sizes.bar.networkWidth : name === "audio" ? Tokens.sizes.bar.audioWidth : name === "battery" ? Tokens.sizes.bar.batteryWidth : name === "kblayout" ? Tokens.sizes.bar.kbLayoutWidth : name === "bluetooth" ? Math.round(350 * Tokens.uiScale) : name === "btcodec" ? Math.round(340 * Tokens.uiScale) : name === "activewindow" ? Math.round(350 * Tokens.uiScale) : name === "lockstatus" ? Math.round(240 * Tokens.uiScale) : Math.round(300 * Tokens.uiScale)
         readonly property real placeholderHeight: name === "network" ? Math.round(500 * Tokens.uiScale) : name === "battery" || name === "activewindow" || name === "lockstatus" ? Math.round(160 * Tokens.uiScale) : Math.round(420 * Tokens.uiScale)
         asynchronous: cacheAfterFirstLoad
 

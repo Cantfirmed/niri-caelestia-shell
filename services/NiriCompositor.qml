@@ -20,6 +20,20 @@ Singleton {
 
     // --- Outputs ---
     readonly property var outputs: NiriIpc.outputs
+
+    // Runtime scale changes can resize a Wayland screen without an OutputsChanged event.
+    Variants {
+        model: Quickshell.screens
+
+        Connections {
+            required property ShellScreen modelData
+            target: modelData
+            function onGeometryChanged(): void {
+                Qt.callLater(root.refreshOutputs);
+            }
+        }
+    }
+
     readonly property string focusedMonitorName: NiriIpc.focusedMonitorName
     readonly property bool hasExternalMonitor: {
         const out = root.outputs;

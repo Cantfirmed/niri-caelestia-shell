@@ -92,8 +92,8 @@ Singleton {
     function isTransientNotif(notif): bool {
         if (!notif)
             return false;
-        const transient = notif.hints?.transient ?? notif.hints?.["transient"];
-        return transient === true || transient === 1 || transient === "true";
+        const isTransient = notif.hints?.transient ?? notif.hints?.["transient"];
+        return isTransient === true || isTransient === 1 || isTransient === "true";
     }
 
     function isScreenshotNotif(notif): bool {

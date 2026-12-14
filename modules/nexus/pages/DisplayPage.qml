@@ -123,7 +123,7 @@ PageBase {
         const totalWidth = Math.max(1, maxX - minX);
         const totalHeight = Math.max(1, maxY - minY);
 
-        const padding = 30;
+        const padding = Math.round(30 * Tokens.uiScale);
         const canvasWidth = displayCanvas.width > 0 ? displayCanvas.width - 2 * padding : 200;
         const canvasHeight = displayCanvas.height > 0 ? displayCanvas.height - 2 * padding : 150;
 
@@ -247,7 +247,7 @@ PageBase {
             const totalWidth = Math.max(1, maxX - minX);
             const totalHeight = Math.max(1, maxY - minY);
 
-            const padding = 30;
+            const padding = Math.round(30 * Tokens.uiScale);
             const canvasWidth = displayCanvas.width > 0 ? displayCanvas.width - 2 * padding : 200;
             const canvasHeight = displayCanvas.height > 0 ? displayCanvas.height - 2 * padding : 150;
 
@@ -684,6 +684,8 @@ PageBase {
                 spacing: Tokens.spacing.medium
 
                 StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
                     text: Tr.tr("Drag displays to arrange virtual layout with magnetic edge snapping")
                     color: Colours.palette.m3outline
                     font: Tokens.font.body.small
@@ -692,7 +694,7 @@ PageBase {
                 Item {
                     id: displayCanvas
                     Layout.fillWidth: true
-                    height: 240
+                    implicitHeight: Math.round(240 * Tokens.uiScale)
                     clip: true
 
                     Rectangle {
@@ -879,6 +881,7 @@ PageBase {
 
                     StyledText {
                         text: root.hasUnappliedChanges ? Tr.tr("Unapplied position changes") : Tr.tr("Arrangement synchronized")
+                        wrapMode: Text.WordWrap
                         font: Tokens.font.body.small
                         color: root.hasUnappliedChanges ? Colours.palette.m3tertiary : Colours.palette.m3outline
                         Layout.fillWidth: true
@@ -946,6 +949,7 @@ PageBase {
                     }
 
                     RowLayout {
+                        id: outputDetails
                         anchors.fill: parent
                         anchors.margins: Tokens.padding.medium
                         spacing: Tokens.spacing.medium
@@ -995,7 +999,7 @@ PageBase {
                             }
                         }
                     }
-                    implicitHeight: 64
+                    implicitHeight: Math.max(Math.round(64 * Tokens.uiScale), outputDetails.implicitHeight + Tokens.padding.medium * 2)
                 }
             }
         }
@@ -1073,9 +1077,12 @@ PageBase {
                     }
                 }
 
-                RowLayout {
+                GridLayout {
+                    id: scaleGrid
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing.extraSmall
+                    columns: width >= 600 * Tokens.uiScale ? 7 : 3
+                    columnSpacing: Tokens.spacing.extraSmall
+                    rowSpacing: Tokens.spacing.extraSmall
 
                     Repeater {
                         model: root.scalePresets
@@ -1098,8 +1105,9 @@ PageBase {
                         id: scaleInput
                         placeholderText: Tr.tr("Custom")
                         horizontalAlignment: TextInput.AlignHCenter
-                        Layout.preferredWidth: 78
-                        Layout.fillHeight: true
+                        Layout.columnSpan: scaleGrid.columns === 3 ? 3 : 1
+                        Layout.fillWidth: scaleGrid.columns === 3
+                        Layout.preferredWidth: Math.round(92 * Tokens.uiScale)
 
                         onEditingFinished: {
                             const val = parseFloat(text);
@@ -1113,7 +1121,7 @@ PageBase {
 
                 ToggleRow {
                     text: Tr.tr("Keep Caelestia UI unscaled")
-                    subtext: Tr.tr("Counteract display scaling for bar, dashboard, sidebar, and Nexus")
+                    subtext: Tr.tr("Ignore display scaling across the shell")
                     checked: GlobalConfig.appearance.ignoreDisplayScale
                     onToggled: GlobalConfig.appearance.ignoreDisplayScale = checked
                 }
@@ -1134,9 +1142,11 @@ PageBase {
                     }
                 }
 
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing.small
+                    columns: width >= 540 * Tokens.uiScale ? 4 : 2
+                    columnSpacing: Tokens.spacing.small
+                    rowSpacing: Tokens.spacing.small
 
                     Repeater {
                         model: root.rotationOptions
@@ -1263,7 +1273,7 @@ PageBase {
                             required property int index
 
                             Layout.fillWidth: true
-                            implicitHeight: 40
+                            implicitHeight: Math.max(Math.round(40 * Tokens.uiScale), modeDetails.implicitHeight + Tokens.padding.medium * 2)
                             radius: Tokens.rounding.small
                             color: modelData.is_current
                                 ? Colours.palette.m3primaryContainer
@@ -1281,6 +1291,7 @@ PageBase {
                             }
 
                             RowLayout {
+                                id: modeDetails
                                 anchors.fill: parent
                                 anchors.margins: Tokens.padding.medium
                                 spacing: Tokens.spacing.medium
@@ -1382,6 +1393,7 @@ PageBase {
         // ── 15-Second Safety Confirmation Modal Overlay ──
         Rectangle {
             id: confirmModalBackdrop
+            parent: root.parent
             anchors.fill: root
             z: 9999
             color: Qt.rgba(0, 0, 0, 0.55)
@@ -1402,7 +1414,7 @@ PageBase {
             StyledRect {
                 id: confirmDialogCard
                 anchors.centerIn: parent
-                width: Math.min(parent.width - 48, 460)
+                width: Math.min(parent.width - Tokens.padding.extraLarge * 2, Math.round(460 * Tokens.uiScale))
                 height: dialogCol.implicitHeight + Tokens.padding.extraLarge * 2
                 radius: Tokens.rounding.large
                 color: Colours.palette.m3surfaceContainerHigh

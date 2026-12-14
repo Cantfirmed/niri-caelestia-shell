@@ -28,7 +28,7 @@ window-rule {
 
 // ---------------- Floating Utility Apps ----------------
 window-rule {
-    match app-id=r#"(?i)(gnome-calculator|galculator|blueman-manager|org\.gnome\.nautilus|steam|xdg-desktop-portal|mpv|org\.quickshell)"#
+    match app-id=r#"(?i)(gnome-calculator|galculator|blueman-manager|org\.gnome\.nautilus|xdg-desktop-portal|mpv|org\.quickshell)"#
     open-floating true
 }
 
@@ -57,7 +57,7 @@ window-rule {
 // PiP + meeting apps
 window-rule {
     match app-id=r#"(?i)(firefox|chrom(e|ium)|brave)"# title="(?i)(Picture-in-Picture|PiP)"
-    match app-id=r#"(?i)(zoom|teams|discord)"#
+    match app-id=r#"(?i)(zoom|teams)"#
     open-floating true
 }
 

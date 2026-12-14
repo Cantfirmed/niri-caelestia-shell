@@ -30,7 +30,8 @@ This repo was upgraded from v1 to v2 ("Nexus"). Key architectural shifts:
 * **Compiled C++ QML Plugin** (`Caelestia.Internal`, `Caelestia.Config`, `Caelestia.Blobs`, etc.) — config parsing, system monitoring, SDF blob rendering, and image caching moved into a C++ plugin built at `build/plugin/`.
 * **`Tokens` styling engine** — replaced the old dynamic `Appearance` singleton. Strongly-typed tokens (font, spacing, padding, animation curves) compiled in C++. A compatibility shim at `services/Appearance.qml` maps old `Appearance.*` lookups to `Tokens.*`.
 * **`PersistentProperties`** — QML type that automatically persists properties to disk. Used by `DrawerVisibilities` to save/restore panel open states across shell restarts.
-* **`Config.extra`** — dynamic extra config with only `manga` and `novel` booleans. Adding new config sections requires creating a C++ config class, adding it to `plugin/src/Caelestia/Config/config.hpp`, and rebuilding.
+* **`Config.extra`** — dynamic extra config (`plugins` master enable toggle). Adding new config sections requires creating a C++ config class, adding it to `plugin/src/Caelestia/Config/config.hpp`, and rebuilding.
+* **Drop-in Plugin System** — external QML plugins live under `~/.config/caelestia/plugins/<id>/` with a `manifest.json` (see `.agents/skills/caelestia-plugin/SKILL.md`), managed by `services/PluginManager.qml`, `modules/plugins/{PluginHost,PluginPanels}.qml`, and Nexus System → **Plugins**.
 
 ### Niri Compositor Migration (Hyprland → Wayland)
 
@@ -158,10 +159,10 @@ Plus floating/detached panels:
 | `displayselect/` | Display/output switcher overlay |
 | `bar/` | Left-side status bar with workspaces, tray, clock |
 | `controlcenter/` | Control center settings pane (audio, network, displays, themes) |
-| `manga/` / `novel/` | Reader modules (IPC toggle via `mangaReader` / `novelReader`) |
+| `plugins/` | Drop-in external plugin host (`PluginHost.qml`, `PluginPanels.qml`, backed by `services/PluginManager.qml` and `~/.config/caelestia/plugins/`) |
 | `lock/` | Lock screen |
 | `areapicker/` | Screenshot region picker and OCR |
-| `nexus/` | Settings/config UI (the "Nexus" control panel). System → **Plugins** (`pages/PluginsPage.qml` + `common/PluginRow.qml`) lists the Manga/Novel readers with enable/disable toggles. |
+| `nexus/` | Settings/config UI (the "Nexus" control panel). System → **Plugins** (`pages/PluginsPage.qml` + `common/PluginRow.qml`) discovers and manages drop-in plugins under `~/.config/caelestia/plugins/`. |
 | `polkit/` | Polkit authentication agent |
 | `windowinfo/` | Ported to Niri — Active window detail view showing client info (PID, floating, workspace, position, size) and action buttons (move workspace, maximize, float, kill) |
 | `background/` | Desktop wallpaper, desktop clock, visualizer, and pocket-dots shader transitions — [Background Developer Guide](modules/background/AGENTS.md) |
@@ -179,8 +180,7 @@ C++ QML plugin source:
 Helper backends:
 - `build-quickshell.sh` — rebuild + install the local Quickshell binary (run after every Qt upgrade; applies `patches/quickshell/`)
 - `launch-quickshell.sh` — restart-on-crash wrapper, started from `niri/caelestia.kdl`
-- `manga/manga_server.py` — manga reader backend
-- `novel/main.py` / `server.py` — novel reader backend
+- `scan-plugins.py` — validates and discovers drop-in plugins in `~/.config/caelestia/plugins/`
 - `areaPicker/region_ocr.sh` / `region_search.sh` — OCR helpers
 - `wallfx.py` — wallpaper transition map generator (contagion pool & character outline extraction)
 
@@ -233,7 +233,7 @@ Config sections are defined as C++ classes in `plugin/src/Caelestia/Config/`. To
 3. Rebuild the plugin
 4. Add `"newSection": { ... }` to `shell.json`
 
-For simple boolean toggles that don't warrant a full C++ class, `Config.extra` (manga, novel) can be extended.
+For simple boolean toggles that don't warrant a full C++ class, `Config.extra` (currently `plugins`) can be extended; external plugins store their own settings in `~/.config/caelestia/plugins.json` via `plugin.setSetting()`.
 
 ---
 
@@ -329,7 +329,7 @@ Check that the `IpcHandler` component is actually **instantiated** in the QML tr
 
 **Rule**:
 - When adding or restoring a Nexus page, wire it as `StackPage { Component { <Page> {} } }` at the same index as its `PageRegistry.pages` entry — a page file alone is never reachable.
-- Keep the System → Plugins entry pointing at `PluginsPage` (manga/novel reader toggles).
+- Keep the System → Plugins entry pointing at `PluginsPage` (wired to `PluginManager`).
 - After any upstream merge, run `scripts/verify-deltas.sh`; it asserts (check #12) that the Plugins page stays registered.
 
 ### Session & Lockscreen controls (Sleep button vs upstream Hibernate)
@@ -770,7 +770,7 @@ These invariants prevent clipping, overflow, and misalignment across display sca
 Idle desktop targets verified after hardening (`c2b9792e`): **~3–5% CPU** (down from ~39–42%), **`QSGRenderThread` ~0.0% idle** (down from 14% continuous 120Hz), **~823 MiB RSS / ~438 MiB Private_Dirty** (down from 1,455 MiB / 710 MiB). Preserve these invariants in all new and modified code:
 
 1. **Lazy-load hidden drawers & modals via `Loader`**:
-   - Wrap drawer/modal content trees in `Loader { active: (visibilities?.<prop> ?? false) || root.visible }` (matching `launcher`, `session`, `osd`, `dashboard`, `utilities`, `manga`, `novel`, `soundpanel`, `displayselect`, `hotkeys`, `shaderselect`).
+   - Wrap drawer/modal content trees in `Loader { active: (visibilities?.<prop> ?? false) || root.visible }` (matching `launcher`, `session`, `osd`, `dashboard`, `utilities`, `pluginPanels`, `soundpanel`, `displayselect`, `hotkeys`, `shaderselect`).
    - Never pin `hasBeenActive = true` via `Component.onCompleted: Qt.callLater(...)` — doing so keeps full drawer scene graphs and FBOs resident in RAM forever.
    - **Precondition**: Verify there are **zero `IpcHandler`s** inside any component moved into a lazy `Loader`; keep `IpcHandler`s in `modules/Shortcuts.qml` or outside the `Loader` so IPC targets remain registered at startup.
 2. **Gate infinite animations, GIFs & polling timers on `visible` / active state**:
@@ -780,8 +780,8 @@ Idle desktop targets verified after hardening (`c2b9792e`): **~3–5% CPU** (dow
    - **Never** write `layer.enabled: opacity < 1` — that allocates an offscreen FBO while the item is completely invisible at `opacity === 0`.
    - Use `layer.enabled: opacity > 0 && opacity < 1` for fade transitions (`Menu.qml`, `User.qml`, `Pages.qml`), `root.shadowOpacity > 0` for fullscreen shadows (`ContentWindow.qml`), and `root.opacity > 0 && Config.background.visualiser.blur` (with `visible: opacity > 0`) for the audio visualiser (`Visualiser.qml`).
 4. **Service polling & subprocess hygiene**:
-   - Use adaptive or backed-off polling intervals rather than tight fixed timers (e.g. `services/Tailscale.qml`: `4s` while transitioning, `15s` connected, `30s` disconnected, stop polling on exit code `127`; `services/Manga.qml` & `services/Novel.qml`: `2s` startup → `30s` once `serverReady`).
-   - When binding a backend health-poller's `running` property to a runtime plugin toggle (`GlobalConfig.extra.{manga,novel}`), stop `serverProcess` and reset `serverReady = false` inside `onRunningChanged` when `!running` — placing cleanup only inside `onTriggered` becomes unreachable when the toggle turns off at runtime.
+   - Use adaptive or backed-off polling intervals rather than tight fixed timers (e.g. `services/Tailscale.qml`: `4s` while transitioning, `15s` connected, `30s` disconnected, stop polling on exit code `127`).
+   - External plugin `Service.qml` components are destroyed when disabled in `PluginHost.qml`; plugins spawning background processes must stop them in `Component.onDestruction` (and any service binding a poller's `running` property to a runtime toggle should stop subprocesses in `onRunningChanged` when `!running`).
    - Share a single service-level timer for list-wide periodic updates (e.g. `services/Notifs.qml` shared 30s `ageUpdateTimer`, active only when `list.length > 0`) instead of spawning per-item timers (`NotifData.qml`).
 5. **Profiling & multi-scale verification**:
    ```bash
@@ -791,7 +791,7 @@ Idle desktop targets verified after hardening (`c2b9792e`): **~3–5% CPU** (dow
    # Memory footprint (check Rss, Pss, Private_Dirty)
    cat "/proc/$(pgrep -x quickshell)/smaps_rollup"
    ```
-   - For layout/scaling changes, visually verify across `0.8x`, `1.0x`, `1.25x`, and `1.5x` (`ignoreDisplayScale: true`) plus `ignoreDisplayScale: false` (native display scale) using `grim` captures and trap-guarded `qs -c niri-caelestia-shell ipc call lock lock` / `unlock` cycles (always restoring `shell.json` on exit).
+   - For layout/scaling changes, use the **isolated session below**. Capture `0.8x`, `1.0x`, `1.25x`, and `1.5x` with `ignoreDisplayScale: true`, then `1.5x` with it off. Never lock the user's desktop to take test screenshots.
 
 ### Adding a new panel
 
@@ -804,6 +804,133 @@ Idle desktop targets verified after hardening (`c2b9792e`): **~3–5% CPU** (dow
 7. Add niri keybinding in `niri/niri/caelestia.kdl`
 
 ### Testing changes
+
+#### Isolated visual tests (default for agents)
+
+Run a second Niri inside **Xvfb**, not inside the user's Wayland display. Xvfb owns an invisible X11 screen; Niri creates a real Wayland output called `winit` inside it. `grim` sees that output, including layer surfaces and the real session lock. No physical monitor, focus change, or live shell restart is needed.
+
+- Start from the shell repo root with the local plugin built in `build/qml`. Tools: `Xvfb`, `xvfb-run`, `xauth`, `niri`, `qs`, `grim`, `jq`, `dbus-run-session`, `timeout`. Use the same `qs` build as the shell.
+- Run the **whole block in Bash**, not individual lines in a live desktop shell. The outer subshell keeps environment changes local. Niri launches the inner script with its own socket names; never guess `wayland-2`, select the newest socket, or fall back to `qs -c niri-caelestia-shell`.
+- This is display isolation, **not a security sandbox**. Use only the components under test, not the normal startup config, watchdog, power services or full `shell.qml`. The system bus, hardware, home files and network are still real. Don't type credentials, change networks, click power actions or save display defaults. The live shell watches this checkout: for ongoing edits without hot reloads on the user's desktop, work in a separate checkout with its own build.
+- The example renders Nexus and the lockscreen. It copies the active settings into a temporary config and forces wallpaper mode: Xvfb's software renderer may lack the DMA-BUF feedback required by the screencopy path. This tests the lock layout, **not** screen capture as a lock background or PAM authentication.
+
+```bash
+# isolated-niri-smoke
+(
+set -eu
+export lab="$(mktemp -d /tmp/caelestia-test.XXXXXXXX)"
+echo "Private captures and logs: $lab"
+mkdir -p "$lab/config/caelestia" "$lab/state" "$lab/cache"
+mkdir -m 700 "$lab/run"
+src="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/shell.json"
+[[ -f "$src" ]] || src=shell.json
+jq '.lock.useWallpaper = true | .appearance.ignoreDisplayScale = true' \
+    "$src" > "$lab/config/caelestia/shell.json"
+ln -s "$PWD"/{assets,components,modules,services,utils,scripts} "$lab/"
+export QML_IMPORT_PATH="$PWD/build/qml" QML2_IMPORT_PATH="$PWD/build/qml"
+export XDG_RUNTIME_DIR="$lab/run" XDG_CONFIG_HOME="$lab/config"
+export XDG_STATE_HOME="$lab/state" XDG_CACHE_HOME="$lab/cache"
+unset WAYLAND_DISPLAY WAYLAND_SOCKET NIRI_SOCKET DBUS_SESSION_BUS_ADDRESS
+echo 'hotkey-overlay { skip-at-startup; }' > "$lab/test.kdl"
+
+cat > "$lab/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Caelestia.Config
+import qs.services
+import qs.modules.nexus
+import qs.modules.lock
+
+ShellRoot {
+    id: root
+    function sync(): void {
+        for (const [name, out] of Object.entries(NiriCompositor.outputs ?? {}))
+            if (out.logical) TokenConfig.setScreenScale(name, out.logical.scale);
+    }
+    Component.onCompleted: sync()
+    Connections {
+        target: NiriCompositor
+        function onOutputsChanged(): void { root.sync(); }
+    }
+    Lock {}
+    PanelWindow {
+        id: win
+        anchors { top: true; bottom: true; left: true; right: true }
+        color: Colours.palette.m3surface
+        contentItem.Config.screen: screen?.name ?? ""
+        contentItem.Tokens.screen: screen?.name ?? ""
+        Nexus {
+            id: nexus
+            anchors.centerIn: parent
+            nState.screen: win.screen
+            nState.currentPageIdx: 1
+        }
+    }
+    IpcHandler {
+        target: "test"
+        function page(index: int): void { nexus.nState.currentPageIdx = index; }
+        function mode(ignore: bool): void { GlobalConfig.appearance.ignoreDisplayScale = ignore; }
+        function size(): string {
+            return [win.width, win.height, nexus.width, nexus.height, nexus.Tokens.uiScale].join(" ");
+        }
+    }
+}
+QML
+
+cat > "$lab/capture.sh" <<'BASH'
+set -eu
+[[ "$XDG_RUNTIME_DIR" == "$lab/run" && "$NIRI_SOCKET" == "$lab/run/"* ]]
+[[ "$WAYLAND_DISPLAY" == wayland-* && -S "$lab/run/$WAYLAND_DISPLAY" ]]
+niri msg -j outputs | jq -e 'keys == ["winit"]' >/dev/null
+ipc() { qs -p "$lab/shell.qml" ipc call "$@"; }
+cleanup() {
+    ipc lock unlock >/dev/null 2>&1 || :
+    qs -p "$lab/shell.qml" kill >/dev/null 2>&1 || :
+    niri msg action quit -s >/dev/null 2>&1 || :
+}
+trap cleanup EXIT
+qs -p "$lab/shell.qml" >"$lab/qs.log" 2>&1 &
+for i in {1..60}; do
+    ipc test size >/dev/null 2>&1 && break
+    sleep .25
+done
+ipc test page 1
+for scale in 0.8 1 1.25 1.5 native; do
+    if [[ $scale == native ]]; then
+        ipc test mode false  # leave winit at 1.5
+    else
+        niri msg output winit scale "$scale"
+    fi
+    sleep 1  # let Wayland configure and the page transition settle
+    echo "$scale: $(ipc test size)" | tee -a "$lab/sizes.log"
+    grim -o winit "$lab/display-$scale.png"
+    ipc lock lock
+    sleep 3  # lock entrance animation on software rendering
+    [[ $(ipc lock isLocked) == true ]]
+    grim -o winit "$lab/lock-$scale.png"
+    ipc lock unlock
+    sleep 1
+    [[ $(ipc lock isLocked) == false ]]
+done
+touch "$lab/complete"
+BASH
+
+timeout -k 5s 90s xvfb-run -a -s '-screen 0 2200x1600x24' \
+    /usr/bin/dbus-run-session -- niri -c "$lab/test.kdl" -- bash "$lab/capture.sh" \
+    >"$lab/niri.log" 2>&1
+test -f "$lab/complete"
+cat "$lab/sizes.log"
+)
+```
+
+**Read the PNGs, not just the exit code.** `sizes.log` reports logical output width/height, Nexus width/height and `Tokens.uiScale`. With compensation on, expect `1 / output scale`; with it off, expect `1`. Check the clock, password placeholder, media and session controls, and the settings navigation and buttons. A lock icon alone means the animation hadn't settled. For failures inspect `niri.log` and `qs.log` in the printed directory; don't retry against the live session.
+
+- To exercise other pages change `ipc test page 1` (`0` Wallpaper & style, `1` Displays, `5` Network; check `modules/nexus/PageRegistry.qml` for current indices). For another panel replace the Nexus instance and its test IPC, keeping the per-screen `Config` and `Tokens` bindings.
+- Xvfb's `-screen` sets the **container**, not the nested window. Niri starts at 1280×800 here. For another physical size, run `xdotool search --onlyvisible --class niri windowsize 1920 1080` **inside `capture.sh` only**, after the socket guards, if `xdotool` is installed. Verify `niri msg -j outputs` before trusting the dimensions.
+- The temporary directory contains private settings and screenshots. Remove just that directory after inspection. If a helper such as `nmcli monitor` survives, confirm its `/proc/<pid>/environ` contains this exact `XDG_CONFIG_HOME` before stopping it. Never use `killall` or broad `pkill` for test cleanup.
+
+#### Live session (only when explicitly requested)
 
 ```bash
 # Restart shell

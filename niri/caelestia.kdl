@@ -1,6 +1,7 @@
 spawn-sh-at-startup "~/.config/niri_caelestia/scripts/launch-quickshell.sh"
 
 binds {
+    Mod+Ctrl+T repeat=false hotkey-overlay-title="[Shell] Niri Tutorial" { spawn-sh "qs -c niri-caelestia-shell ipc call tutorial toggle"; }
 
     Mod+Space repeat=false { spawn-sh "qs -c niri-caelestia-shell ipc call drawers toggle launcher"; }
     Mod+D hotkey-overlay-title="Toggle Dashboard" {spawn-sh "qs -c niri-caelestia-shell ipc call drawers toggle dashboard";}
@@ -39,10 +40,6 @@ binds {
     // Utilities and Notifications
     Mod+N hotkey-overlay-title="Toggle Utilities" {spawn-sh "qs -c niri-caelestia-shell ipc call drawers toggle utilities";}
     Mod+Shift+N hotkey-overlay-title="Toggle Notifications" {spawn-sh "qs -c niri-caelestia-shell ipc call drawers toggle sidebar";}
-
-    // Manga and Novel Reader
-    Mod+M hotkey-overlay-title="Manga Reader" {spawn-sh "qs -c niri-caelestia-shell ipc call mangaReader toggle";}
-    Mod+Shift+M hotkey-overlay-title="Novel Reader" {spawn-sh "qs -c niri-caelestia-shell ipc call novelReader toggle";}
 }
 
 layer-rule {

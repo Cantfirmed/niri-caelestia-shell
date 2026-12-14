@@ -13,8 +13,10 @@ PersistentProperties {
     property bool shaderSelect
     property bool clipboardRequested
     property bool wallpaperRequested
-    property bool manga
-    property bool novel
     property bool calendar
     property bool hotkeys
+    property bool tutorial
+    property string pluginLeft
+    property string pluginRight
+    property string pluginOverlay
 }

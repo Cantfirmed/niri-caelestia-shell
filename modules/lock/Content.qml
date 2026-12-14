@@ -11,10 +11,13 @@ RowLayout {
 
     readonly property real contentScale: Math.max(0.75, Config.appearance.font.scale * 0.6 + Config.appearance.padding.scale * 0.25 + Config.appearance.spacing.scale * 0.15)
     readonly property real effectiveHeight: root.height / contentScale
+    readonly property bool compact: width < center.centerWidth + 2 * (spacing + Tokens.sizes.lock.largeLogoWidth * contentScale)
+        || effectiveHeight < Tokens.sizes.lock.fetch3LinesHeight
 
     spacing: Math.min(Tokens.spacing.largeIncreased * 2, Math.max(Tokens.spacing.small, Math.round(root.width * 0.04)))
 
     ColumnLayout {
+        visible: !root.compact
         Layout.fillWidth: true
         Layout.preferredWidth: 0
         Layout.fillHeight: true
@@ -22,6 +25,8 @@ RowLayout {
         spacing: Tokens.spacing.medium
 
         WeatherInfo {
+            id: weather
+
             Layout.fillWidth: true
             rootHeight: root.height
             effectiveHeight: root.effectiveHeight
@@ -30,10 +35,14 @@ RowLayout {
         Fetch {
             Layout.fillWidth: true
             rootHeight: root.height
-            effectiveHeight: root.effectiveHeight
+            // Reserve the player controls before adding optional system details.
+            effectiveHeight: (root.height - media.implicitHeight) / root.contentScale
+            visible: weather.implicitHeight + implicitHeight + media.implicitHeight + parent.spacing * 2 <= root.height
         }
 
         Media {
+            id: media
+
             Layout.fillWidth: true
             Layout.fillHeight: true
             rootHeight: root.height
@@ -42,10 +51,15 @@ RowLayout {
     }
 
     Center {
+        id: center
+
+        Layout.alignment: Qt.AlignHCenter
+        Layout.fillWidth: root.compact
         lock: root.lock
     }
 
     ColumnLayout {
+        visible: !root.compact
         Layout.fillWidth: true
         Layout.preferredWidth: 0
         Layout.fillHeight: true

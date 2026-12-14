@@ -270,28 +270,51 @@ Scope {
     }
 
     IpcHandler {
-        target: "mangaReader"
-        function toggle(): void {
-            if (!GlobalConfig.extra.manga) {
-                Toaster.toast(qsTr("Manga feature disabled"), qsTr("Enable it in Settings → Plugins"), "manga", Toast.Warning);
-                return;
-            }
-            const screenState = ShellState.forActive();
-            if (screenState)
-                screenState.manga = !screenState.manga;
-        }
-    }
+        target: "plugins"
 
-    IpcHandler {
-        target: "novelReader"
-        function toggle(): void {
-            if (!GlobalConfig.extra.novel) {
-                Toaster.toast(qsTr("Novel feature disabled"), qsTr("Enable it in Settings → Plugins"), "book", Toast.Warning);
-                return;
+        function list(): string {
+            return PluginManager.plugins.map(p => `${p.id}\t${p.valid ? (p.enabled ? "enabled" : "disabled") : "error"}\t${p.name}`).join("\n");
+        }
+
+        function open(id: string): void {
+            PluginManager.open(id, null);
+        }
+
+        function close(id: string): void {
+            PluginManager.close(id, null);
+        }
+
+        function toggle(id: string): void {
+            PluginManager.toggle(id, null);
+        }
+
+        function closeAll(): void {
+            PluginManager.closeAll(null);
+        }
+
+        function enable(id: string): void {
+            PluginManager.setEnabled(id, true);
+        }
+
+        function disable(id: string): void {
+            PluginManager.setEnabled(id, false);
+        }
+
+        function reload(): void {
+            PluginManager.reload();
+        }
+
+        function call(id: string, method: string, argsJson: string): string {
+            let parsed = [];
+            if (argsJson && argsJson.trim().length > 0) {
+                try {
+                    const v = JSON.parse(argsJson);
+                    parsed = Array.isArray(v) ? v : [v];
+                } catch (e) {
+                    return JSON.stringify({ ok: false, error: `Invalid JSON args: ${e}` });
+                }
             }
-            const screenState = ShellState.forActive();
-            if (screenState)
-                screenState.novel = !screenState.novel;
+            return JSON.stringify(PluginManager.callService(id, method, parsed));
         }
     }
 
@@ -386,6 +409,25 @@ Scope {
         function toggle(): void {
             const screenState = ShellState.forActive();
             if (screenState) screenState.hotkeys = !screenState.hotkeys;
+        }
+    }
+
+    IpcHandler {
+        target: "tutorial"
+
+        function open(): void {
+            const screenState = ShellState.forActive();
+            if (screenState) screenState.tutorial = true;
+        }
+
+        function close(): void {
+            const screenState = ShellState.forActive();
+            if (screenState) screenState.tutorial = false;
+        }
+
+        function toggle(): void {
+            const screenState = ShellState.forActive();
+            if (screenState) screenState.tutorial = !screenState.tutorial;
         }
     }
 
