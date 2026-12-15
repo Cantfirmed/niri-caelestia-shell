@@ -4,6 +4,9 @@
 # while respecting intentional kills during display switches.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Must be the quickshell config-dir path so `qs -c niri-caelestia-shell` (keybindings,
+# niri-display.py, watchdog) matches this instance's exact --path string.
+QS_CONFIG_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/niri-caelestia-shell/shell.qml"
 export QML2_IMPORT_PATH="$SCRIPT_DIR/build/qml:${QML2_IMPORT_PATH:-}"
 export QML_IMPORT_PATH="$SCRIPT_DIR/build/qml:${QML_IMPORT_PATH:-}"
 export LD_LIBRARY_PATH="$SCRIPT_DIR/build/lib:${LD_LIBRARY_PATH:-}"
@@ -77,7 +80,7 @@ while true; do
             fi
 
             # Ping Quickshell IPC with relaxed threshold to prevent false-positive kills during heavy UI/DBus load
-            if ! timeout 6s qs -c niri-caelestia-shell ipc call lock isLocked >/dev/null 2>&1; then
+            if ! timeout 6s qs -p "$QS_CONFIG_PATH" ipc call lock isLocked >/dev/null 2>&1; then
                 CONSECUTIVE_FAILS=$((CONSECUTIVE_FAILS + 1))
                 if [ $CONSECUTIVE_FAILS -ge 5 ]; then
                     log_msg "[quickshell-watchdog] Quickshell (PID $QS_PID) unresponsive to IPC for 5 consecutive checks (~30-40s). Terminating..."
