@@ -3,17 +3,20 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import M3Shapes
+import qs.modules.nexus
 import Caelestia.Config
 import qs.components
 import qs.components.controls
-import qs.components.effects
 import qs.services
 
 CustomMouseArea {
     id: root
 
     required property ScreenState screenState
+
+    property bool agendaOpen: false
+    Component.onCompleted: Calendars.views = [...Calendars.views, root]
+    Component.onDestruction: Calendars.views = Calendars.views.filter(view => view !== root)
 
     property date currentDate: screenState.dashboardDate
     readonly property int currMonth: currentDate.getMonth()
@@ -26,6 +29,8 @@ CustomMouseArea {
     property real animOpacity: 1
 
     function onWheel(event: WheelEvent): void {
+        if (agendaOpen)
+            return;
         if (event.angleDelta.y > 0)
             screenState.dashboardDate = new Date(nonAnimCurrYear, nonAnimCurrMonth - 1, 1);
         else if (event.angleDelta.y < 0)
@@ -86,8 +91,24 @@ CustomMouseArea {
         }
     }
 
+    Loader {
+        anchors.fill: parent
+        anchors.margins: root.Tokens.padding.medium
+        active: root.agendaOpen
+        sourceComponent: CalendarAgenda {
+            day: root.screenState.dashboardDate
+            showBack: true
+            onBack: root.agendaOpen = false
+            onConfigure: {
+                root.screenState.dashboard = false;
+                WindowFactory.create(null, { currentPageIdx: PageRegistry.calendarsIndex });
+            }
+        }
+    }
+
     ColumnLayout {
         id: inner
+        visible: !root.agendaOpen
 
         anchors.fill: parent
         anchors.margins: Tokens.padding.large
@@ -118,10 +139,6 @@ CustomMouseArea {
                 StateLayer {
                     color: Colours.palette.m3primary
                     radius: pressed ? Tokens.rounding.small : height / 2
-                    disabled: {
-                        const now = new Date();
-                        return root.nonAnimCurrMonth === now.getMonth() && root.nonAnimCurrYear === now.getFullYear();
-                    }
                     onClicked: root.screenState.dashboardDate = new Date()
 
                     Behavior on radius {
@@ -192,66 +209,12 @@ CustomMouseArea {
                 spacing: 3
                 locale: Qt.locale()
 
-                delegate: Item {
-                    id: dayItem
-
-                    required property var model
-
-                    implicitWidth: implicitHeight
-                    implicitHeight: text.implicitHeight + Tokens.padding.small
-
-                    StyledText {
-                        id: text
-
-                        anchors.centerIn: parent
-
-                        horizontalAlignment: Text.AlignHCenter
-                        text: grid.locale.toString(dayItem.model.day)
-                        color: {
-                            const dayOfWeek = dayItem.model.date.getDay();
-                            if (dayOfWeek === 0 || dayOfWeek === 6)
-                                return Colours.palette.m3tertiary;
-
-                            return Colours.palette.m3onSurfaceVariant;
-                        }
-                        opacity: dayItem.model.today || dayItem.model.month === grid.month ? 1 : 0.4
-                        font: Tokens.font.body.small
+                delegate: CalendarDay {
+                    month: grid.month
+                    onPicked: day => {
+                        root.screenState.dashboardDate = day;
+                        root.agendaOpen = true;
                     }
-                }
-            }
-
-            MaterialShape {
-                id: todayIndicator
-
-                readonly property Item todayItem: grid.contentItem.children.find(c => c.model.today) ?? null
-                property Item today
-
-                onTodayItemChanged: {
-                    if (todayItem)
-                        today = todayItem;
-                }
-
-                x: today ? today.x + (today.width - implicitWidth) / 2 : 0
-                y: today ? today.y - Tokens.padding.extraSmall - 1 : 0
-
-                implicitSize: today ? Math.max(today.implicitWidth, today.implicitHeight) + Tokens.padding.extraSmall * 2 : 0
-                shape: MaterialShape.Sunny
-
-                clip: true
-                color: Colours.palette.m3primary
-
-                opacity: todayItem ? 1 : 0
-
-                Colouriser {
-                    x: -todayIndicator.x
-                    y: -todayIndicator.y
-
-                    implicitWidth: grid.width
-                    implicitHeight: grid.height
-
-                    source: grid
-                    sourceColor: Colours.palette.m3onSurface
-                    colorizationColor: Colours.palette.m3onPrimary
                 }
             }
         }

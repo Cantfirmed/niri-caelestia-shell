@@ -6,31 +6,33 @@ import QtQuick.Layouts
 import Caelestia.Config
 import qs.components
 import qs.components.controls
-import qs.components.effects
-import M3Shapes
+import qs.modules.nexus
 import qs.services
 
 Item {
     id: root
 
-
-
     required property var visibilities
-
-    readonly property DashboardState dashState: DashboardState {
-        reloadableId: "calendarPopupState"
+    property date currentDate: new Date()
+    readonly property int currMonth: currentDate.getMonth()
+    readonly property int currYear: currentDate.getFullYear()
+    onShouldBeActiveChanged: {
+        if (shouldBeActive) {
+            currentDate = new Date();
+            Calendars.views = [...Calendars.views, root];
+        } else {
+            Calendars.views = Calendars.views.filter(view => view !== root);
+        }
     }
-
-    readonly property int currMonth: dashState.currentDate.getMonth()
-    readonly property int currYear: dashState.currentDate.getFullYear()
+    Component.onDestruction: Calendars.views = Calendars.views.filter(view => view !== root)
 
     readonly property bool shouldBeActive: visibilities?.calendar ?? false
     property real offsetScale: shouldBeActive ? 0 : 1
     clip: true
     visible: offsetScale < 1
     anchors.leftMargin: (-implicitWidth - 5) * offsetScale
-    implicitWidth: content.implicitWidth || Math.round(340 * Tokens.uiScale)
-    implicitHeight: content.implicitHeight || Math.round(360 * Tokens.uiScale)
+    implicitWidth: Math.min(parent.width, Math.round(366 * Tokens.uiScale))
+    implicitHeight: Math.min(parent.height, Math.round((Calendars.sources.length ? 584 : 452) * Tokens.uiScale))
     width: implicitWidth
     height: implicitHeight
 
@@ -44,8 +46,7 @@ Item {
     Loader {
         id: content
 
-        anchors.top: parent.top
-        anchors.left: parent.left
+        anchors.fill: parent
 
         active: root.shouldBeActive || root.visible
 
@@ -55,8 +56,6 @@ Item {
             color: Colours.tPalette.m3surfaceContainer
             radius: Tokens.rounding.extraLarge
 
-            implicitWidth: Math.max(Math.round(340 * Tokens.uiScale), calLayout.implicitWidth + Tokens.padding.large * 2)
-            implicitHeight: Math.max(Math.round(360 * Tokens.uiScale), calLayout.implicitHeight + Tokens.padding.large * 2)
             ColumnLayout {
                 id: calLayout
                 anchors.fill: parent
@@ -72,12 +71,11 @@ Item {
                         type: IconButton.Text
                         font: Tokens.font.icon.builders.small.weight(Font.Bold).build()
                         padding: Tokens.padding.small
-                        onClicked: root.dashState.currentDate = new Date(root.currYear, root.currMonth - 1, 1)
+                        onClicked: root.currentDate = new Date(root.currYear, root.currMonth - 1, 1)
                     }
 
                     Item {
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
 
                         implicitWidth: monthYearDisplay.implicitWidth + Tokens.padding.large * 2
                         implicitHeight: monthYearDisplay.implicitHeight + Tokens.padding.extraSmall * 2
@@ -85,11 +83,7 @@ Item {
                         StateLayer {
                             color: Colours.palette.m3primary
                             radius: pressed ? Tokens.rounding.small : Tokens.rounding.large
-                            disabled: {
-                                const now = new Date();
-                                return root.currMonth === now.getMonth() && root.currYear === now.getFullYear();
-                            }
-                            onClicked: root.dashState.currentDate = new Date()
+                            onClicked: root.currentDate = new Date()
 
                             Behavior on radius {
                                 Anim {
@@ -113,7 +107,7 @@ Item {
                         type: IconButton.Text
                         font: Tokens.font.icon.builders.small.weight(Font.Bold).build()
                         padding: Tokens.padding.small
-                        onClicked: root.dashState.currentDate = new Date(root.currYear, root.currMonth + 1, 1)
+                        onClicked: root.currentDate = new Date(root.currYear, root.currMonth + 1, 1)
                     }
                 }
 
@@ -148,88 +142,29 @@ Item {
                         spacing: Math.max(1, Math.round(3 * Tokens.uiScale))
                         locale: Qt.locale()
 
-                        delegate: Item {
-                            id: dayItem
-
-                            required property var model
-
-                            implicitWidth: implicitHeight
-                            implicitHeight: text.implicitHeight + Tokens.padding.small
-
-                            StyledText {
-                                id: text
-
-                                anchors.centerIn: parent
-
-                                horizontalAlignment: Text.AlignHCenter
-                                text: grid.locale.toString(dayItem.model.day)
-                                color: {
-                                    const dayOfWeek = dayItem.model.date.getDay();
-                                    if (dayOfWeek === 0 || dayOfWeek === 6)
-                                        return Colours.palette.m3tertiary;
-
-                                    return Colours.palette.m3onSurfaceVariant;
-                                }
-                                opacity: dayItem.model.today || dayItem.model.month === grid.month ? 1 : 0.4
-                                font: Tokens.font.body.small
-                            }
+                        delegate: CalendarDay {
+                            month: grid.month
+                            selected: model.date.toDateString() === root.currentDate.toDateString()
+                            onPicked: day => root.currentDate = day
                         }
                     }
+                }
 
-                    MaterialShape {
-                        id: todayIndicator
+                StyledRect {
+                    Layout.fillWidth: true
+                    implicitHeight: 1
+                    color: Colours.palette.m3outlineVariant
+                }
 
-                        readonly property Item todayItem: grid.contentItem.children.find(c => c.model.today) ?? null
-                        property Item today
-
-                        onTodayItemChanged: {
-                            if (todayItem)
-                                today = todayItem;
-                        }
-
-                        x: today ? today.x + (today.width - implicitWidth) / 2 : 0
-                        y: today ? today.y - Tokens.padding.extraSmall - 1 : 0
-
-                        implicitSize: today ? Math.max(today.implicitWidth, today.implicitHeight) + Tokens.padding.extraSmall * 2 : 0
-                        shape: MaterialShape.Sunny
-
-                        clip: true
-                        color: Colours.palette.m3primary
-
-                        opacity: todayItem ? 1 : 0
-                        scale: todayItem ? 1 : 0.7
-
-                        Colouriser {
-                            x: -todayIndicator.x
-                            y: -todayIndicator.y
-
-                            implicitWidth: grid.width
-                            implicitHeight: grid.height
-
-                            source: grid
-                            sourceColor: Colours.palette.m3onSurface
-                            colorizationColor: Colours.palette.m3onPrimary
-                        }
-
-                        Behavior on opacity {
-                            Anim {
-                                type: Anim.DefaultEffects
-                            }
-                        }
-
-                        Behavior on scale {
-                            Anim {
-                                type: Anim.FastSpatial
-                            }
-                        }
-
-                        Behavior on x {
-                            Anim {}
-                        }
-
-                        Behavior on y {
-                            Anim {}
-                        }
+                CalendarAgenda {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: Math.round(200 * root.Tokens.uiScale)
+                    day: root.currentDate
+                    onConfigure: {
+                        if (root.visibilities)
+                            root.visibilities.calendar = false;
+                        WindowFactory.create(null, { currentPageIdx: PageRegistry.calendarsIndex });
                     }
                 }
             }

@@ -6,6 +6,11 @@
 
 ## Done
 
+- [x] Implement private ICS subscriptions, file watching, offline cache and recurring events.
+- [x] Add Nexus calendar management and provider help.
+- [x] Integrate both calendars, agenda, reminders and clock indicator.
+- [x] Verify calendar behavior and isolated multi-scale UI.
+
 - [x] Make the Ubuntu/Kubuntu installer prominent in the README and verify the guidance.
 
 - [x] Install the shell’s required fonts on Ubuntu without replacing user configuration.

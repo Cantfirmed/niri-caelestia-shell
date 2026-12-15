@@ -214,6 +214,6 @@ Item {
         target: calendar
         property: "y"
         // Center calendar vertically on the clock
-        value: bar.clockY + (bar.clockHeight || 100) / 2 - calendar.implicitHeight / 2 - borderThickness
+        value: Math.max(0, Math.min(root.height - calendar.height, bar.clockY + (bar.clockHeight || 100) / 2 - calendar.height / 2 - borderThickness))
     }
 }

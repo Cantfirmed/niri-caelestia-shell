@@ -25,6 +25,8 @@ Singleton {
         FloatingWindow {
             id: win
 
+            property alias currentPageIdx: nexus.nState.currentPageIdx
+
             color: Colours.tPalette.m3surface
             surfaceFormat.opaque: false
 

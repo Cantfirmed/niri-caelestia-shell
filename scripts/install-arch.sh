@@ -75,8 +75,11 @@ info "Installing shell dependencies with $aur_helper"
     wl-clipboard cliphist brightnessctl ddcutil gpu-screen-recorder app2unit \
     networkmanager lm_sensors libqalculate swappy fish bash \
     pipewire wireplumber libcava aubio fftw \
-    python jq libnotify libxml2 \
+    python python-pip jq libnotify libxml2 \
     ttf-rubik-vf ttf-material-symbols-variable-git ttf-cascadia-code-nerd
+
+info "Installing calendar support"
+bash "$install_dir/scripts/install-calendar.sh"
 
 info "Configuring and building the local QML plugin"
 cmake -S "$install_dir" -B "$install_dir/build" -DCMAKE_BUILD_TYPE=Release

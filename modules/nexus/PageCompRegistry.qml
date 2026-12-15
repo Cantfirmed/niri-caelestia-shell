@@ -238,6 +238,14 @@ QtObject {
                 }
             }
         },
+        Component {
+            // Calendars
+            StackPage {
+                Component {
+                    CalendarsPage {}
+                }
+            }
+        },
 
         // About
         Component {

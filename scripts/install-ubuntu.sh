@@ -87,6 +87,9 @@ fi
 checkout=$(cd "$checkout" && pwd)
 mkdir -p "$prefix"
 
+log 'Installing calendar support'
+bash "$checkout/scripts/install-calendar.sh"
+
 # Download a matching Qt for both the plugin and Quickshell.
 if [ ! -f "$qt/lib/cmake/Qt6/Qt6Config.cmake" ] || [ ! -f "$qt/lib/cmake/Qt6ShaderTools/Qt6ShaderToolsConfig.cmake" ] || [ ! -f "$qt/lib/cmake/Qt6Location/Qt6LocationConfig.cmake" ]; then
     log "Downloading Qt $qt_version with aqtinstall"

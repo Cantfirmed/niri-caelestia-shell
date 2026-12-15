@@ -21,5 +21,6 @@ Scope {
         Tailscale;
         BluetoothAudio;
         PluginManager;
+        Calendars;
     }
 }

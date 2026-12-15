@@ -87,6 +87,14 @@ qs -c niri-caelestia-shell ipc call drawers toggle launcher
 
 The dashboard profile picture is `~/.face`. Wallpapers default to `~/Pictures/Wallpapers`; choose one with the wallpaper selector. Wallpaper colour generation requires `matugen` and its configuration.
 
+### Personal calendars
+
+Hover over the bar clock and click **Add a calendar**, or open **Calendars** in Nexus. Choose a local `.ics` file or paste a private `https://` or `webcal://` subscription link, not a calendar's web page. The calendars are read-only. For an existing checkout, run `bash scripts/install-calendar.sh` to install the calendar dependencies (Ubuntu: install `python3-venv` first).
+
+Select a day in the popup or dashboard to see its events. Select an event for details, or the month title to return to today. Nexus lets you hide individual calendars, change their colors, show the next event under the clock, or enable ten-minute reminders for timed events.
+
+Local files update when changed. Subscriptions refresh every 15 minutes; the last successful copy stays available offline. Treat private links like passwords. Links and cached events are stored under `$XDG_DATA_HOME/niri-caelestia/calendars` (default `~/.local/share/niri-caelestia/calendars`), outside `shell.json`.
+
 ## Configuration
 
 Shell settings are read from `~/.config/caelestia/shell.json`; omitted settings use defaults. The repository's [`shell.json`](shell.json) is an example, not automatically installed. Per-monitor overrides can be placed in `~/.config/caelestia/monitors/<output>/shell.json`. List Niri output names with:

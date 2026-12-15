@@ -6,6 +6,8 @@ import Caelestia.I18n
 QtObject {
     id: root
 
+    readonly property int calendarsIndex: pages.findIndex(page => page.key === "calendars")
+
     readonly property list<var> pages: [
         // Appearance
         {
@@ -120,6 +122,14 @@ QtObject {
             description: Tr.tr("UI language, weather location, display units"),
             category: "shell",
             keywords: "language region locale weather units celsius fahrenheit format date time location city map coordinates gps"
+        },
+        {
+            key: "calendars",
+            label: Tr.tr("Calendars"),
+            icon: "calendar_month",
+            description: Tr.tr("Subscriptions, calendar files, reminders"),
+            category: "shell",
+            keywords: "calendars agenda events reminders sidebar dashboard clock ics ical webcal subscription google outlook apple nextcloud"
         },
 
         // About
