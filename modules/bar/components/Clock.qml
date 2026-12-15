@@ -149,14 +149,15 @@ StyledRect {
         StyledText {
             Layout.alignment: Qt.AlignHCenter
             Layout.maximumWidth: root.implicitWidth - root.Tokens.padding.small
-            visible: !!Calendars.nextEvent
+            visible: text.length > 0
             text: {
                 const event = Calendars.nextEvent;
                 if (!event)
                     return "";
                 const date = new Date(event.start);
-                return Qt.formatDate(date, "yyyy-MM-dd") === Calendars.today
-                    ? Qt.formatTime(date, "HH:mm") : Qt.formatDate(date, "d/M");
+                if (Qt.formatDate(date, "yyyy-MM-dd") === Calendars.today)
+                    return Qt.formatTime(date, "HH:mm");
+                return Calendars.futureDates ? Qt.formatDate(date, "d/M") : "";
             }
             color: Calendars.nextEvent?.calendar.color ?? root.colour
             font: Tokens.font.body.small

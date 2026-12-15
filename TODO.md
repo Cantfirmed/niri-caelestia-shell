@@ -6,6 +6,8 @@
 
 ## Done
 
+- [x] Add and verify a persistent option to hide future event dates under the clock while retaining today's time.
+
 - [x] Implement private ICS subscriptions, file watching, offline cache and recurring events.
 - [x] Add Nexus calendar management and provider help.
 - [x] Integrate both calendars, agenda, reminders and clock indicator.

@@ -145,6 +145,8 @@ def database():
         id TEXT PRIMARY KEY, address TEXT UNIQUE, name TEXT, color TEXT,
         enabled INTEGER, updated INTEGER, error TEXT, feed BLOB)''')
     db.execute('CREATE TABLE IF NOT EXISTS settings (reminders INTEGER, indicator INTEGER)')
+    if not any(row['name'] == 'future_dates' for row in db.execute('PRAGMA table_info(settings)')):
+        db.execute('ALTER TABLE settings ADD COLUMN future_dates INTEGER NOT NULL DEFAULT 1')
     return db
 
 
@@ -203,8 +205,8 @@ def refresh_source(db, source, ranges):
 def sync(db, request):
     action = request.get('action')
     ranges = windows(request.get('months', []))
-    settings = db.execute('SELECT reminders, indicator FROM settings').fetchone()
-    reminders, indicator = map(bool, settings or (False, True))
+    settings = db.execute('SELECT reminders, indicator, future_dates FROM settings').fetchone()
+    reminders, indicator, future_dates = map(bool, settings or (False, True, True))
     sources = {}
     for row in db.execute('SELECT id, address, name, color, enabled, updated, error FROM calendars ORDER BY rowid'):
         sources[row['id']] = dict(row, local=row['address'].startswith('/'), enabled=bool(row['enabled']))
@@ -218,11 +220,13 @@ def sync(db, request):
             added, events = add(db, request, ranges)
             sources[added['id']] = added
         elif action == 'settings':
-            new_reminders = boolean(request, 'reminders', reminders)
-            indicator = boolean(request, 'indicator', indicator)
-            reminders = new_reminders
-            db.execute('INSERT OR REPLACE INTO settings (rowid, reminders, indicator) VALUES (1, ?, ?)',
-                       (reminders, indicator))
+            reminders, indicator, future_dates = (
+                boolean(request, 'reminders', reminders),
+                boolean(request, 'indicator', indicator),
+                boolean(request, 'futureDates', future_dates),
+            )
+            db.execute('INSERT OR REPLACE INTO settings (rowid, reminders, indicator, future_dates) VALUES (1, ?, ?, ?)',
+                       (reminders, indicator, future_dates))
         elif action == 'refresh' and 'id' not in request:
             refresh = {key for key, source in sources.items() if source['enabled']}
         elif action in ('update', 'remove', 'refresh'):
@@ -264,13 +268,14 @@ def sync(db, request):
         if source['local']:
             source['path'] = address
     events.sort(key=lambda event: event['start'])
-    return dict(sources=list(sources.values()), reminders=reminders, indicator=indicator, events=events, error=error)
+    return dict(sources=list(sources.values()), reminders=reminders, indicator=indicator,
+                futureDates=future_dates, events=events, error=error)
 
 
 def main():
     os.umask(0o077)
     signal.signal(signal.SIGALRM, timeout)
-    failure = dict(sources=[], events=[], reminders=False, indicator=True, error='invalid')
+    failure = dict(sources=[], events=[], reminders=False, indicator=True, futureDates=True, error='invalid')
     try:
         request = json.loads(sys.stdin.buffer.readline(65537))
         if not isinstance(request, dict):

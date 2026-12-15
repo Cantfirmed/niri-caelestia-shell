@@ -57,7 +57,7 @@ qs -p "$PWD/shell.qml"
 
 Keep the terminal open while testing. Do not start a second copy if your session already runs the shell. To start it automatically, use these same environment variables and `qs -p` command in your Niri startup configuration, with absolute paths appropriate to your account.
 
-> **Bundled Niri configuration:** [`niri/config.kdl`](niri/config.kdl) and its included files are examples from the author's setup. They contain machine-specific paths, services and output settings. In particular, [`scripts/launch-quickshell.sh`](scripts/launch-quickshell.sh) contains an absolute path for the author's account. Review and adapt the files before using them; do not blindly replace an existing `~/.config/niri`. Back up your existing configuration first. Validate your adapted configuration with `niri validate --config ~/.config/niri/config.kdl`.
+> **Bundled Niri configuration:** [`niri/config.kdl`](niri/config.kdl) and its included files are examples from the author's setup. They contain example services and output settings. Review and adapt the files before using them; do not blindly replace an existing `~/.config/niri`. Back up your existing configuration first. Validate your adapted configuration with `niri validate --config ~/.config/niri/config.kdl`.
 
 [`niri/caelestia.kdl`](niri/caelestia.kdl) contains example shell IPC bindings; merge its bindings into your existing Niri configuration and adapt its startup paths. If using the example `qs -c niri-caelestia-shell` bindings, the checkout must remain at `~/.config/quickshell/niri-caelestia-shell`.
 
@@ -92,6 +92,8 @@ The dashboard profile picture is `~/.face`. Wallpapers default to `~/Pictures/Wa
 Hover over the bar clock and click **Add a calendar**, or open **Calendars** in Nexus. Choose a local `.ics` file or paste a private `https://` or `webcal://` subscription link, not a calendar's web page. The calendars are read-only. For an existing checkout, run `bash scripts/install-calendar.sh` to install the calendar dependencies (Ubuntu: install `python3-venv` first).
 
 Select a day in the popup or dashboard to see its events. Select an event for details, or the month title to return to today. Nexus lets you hide individual calendars, change their colors, show the next event under the clock, or enable ten-minute reminders for timed events.
+
+To keep today’s next event time under the clock without showing dates for later days, leave **Next event** on and turn off **Show future dates**.
 
 Local files update when changed. Subscriptions refresh every 15 minutes; the last successful copy stays available offline. Treat private links like passwords. Links and cached events are stored under `$XDG_DATA_HOME/niri-caelestia/calendars` (default `~/.local/share/niri-caelestia/calendars`), outside `shell.json`.
 

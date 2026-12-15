@@ -3,6 +3,7 @@
 
 import json
 import os
+import sqlite3
 import ssl
 import subprocess
 import tempfile
@@ -165,6 +166,23 @@ DTEND;VALUE=DATE:20240501''')
         self.assertEqual(shown['sources'][0]['error'], '')
         self.request('remove', id=key)
         self.assertEqual(self.request('load')['sources'], [])
+
+    def test_future_dates_preserve_existing_settings(self):
+        directory = self.root / 'niri-caelestia/calendars'
+        directory.mkdir(parents=True)
+        with sqlite3.connect(directory / 'calendar.sqlite3') as db:
+            db.execute('CREATE TABLE settings (reminders INTEGER, indicator INTEGER)')
+            db.execute('INSERT INTO settings VALUES (1, 0)')
+        previous = self.request('load')
+        self.assertTrue(previous['futureDates'])
+        self.assertTrue(previous['reminders'])
+        self.assertFalse(previous['indicator'])
+        self.request('settings', futureDates=False)
+        self.request('settings', indicator=True)
+        restored = self.request('load')
+        self.assertFalse(restored['futureDates'])
+        self.assertTrue(restored['indicator'])
+        self.assertTrue(restored['reminders'])
 
     def test_rejects_bad_sources_and_oversize_data(self):
         for address in ('http://example.test/secret-token', 'file:///tmp/x.ics',

@@ -13,6 +13,7 @@ Singleton {
     property var events: []
     property bool reminders: false
     property bool indicator: false
+    property bool futureDates: true
     property string error: ""
     signal added()
 
@@ -65,6 +66,7 @@ Singleton {
                 event.calendar = byId.get(event.sourceId);
             events = result.events;
             indicator = result.indicator;
+            futureDates = result.futureDates;
             reminders = result.reminders;
         }
         if (current.action === "add" && !result.error)

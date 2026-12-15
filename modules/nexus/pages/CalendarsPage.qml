@@ -391,12 +391,22 @@ PageBase {
         }
 
         ToggleRow {
-            last: true
+            last: !Calendars.indicator
             text: Tr.tr("Next event")
             subtext: Tr.tr("Show the next event under the sidebar clock")
             checked: Calendars.indicator
             disabled: Calendars.busy
             onToggled: Calendars.request({ action: "settings", indicator: checked })
+        }
+
+        ToggleRow {
+            visible: Calendars.indicator
+            last: true
+            text: Tr.tr("Show future dates")
+            subtext: Tr.tr("Turn off to show only today’s next event time")
+            checked: Calendars.futureDates
+            disabled: Calendars.busy
+            onToggled: Calendars.request({ action: "settings", futureDates: checked })
         }
     }
 
