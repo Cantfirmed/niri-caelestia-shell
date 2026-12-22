@@ -64,7 +64,6 @@ while true; do
         QS_BIN="quickshell"
     fi
 
-    "$QS_BIN" --path /home/patrick/.config/quickshell/niri-caelestia-shell/shell.qml &
     "$QS_BIN" --path "$QS_CONFIG_PATH" &
     QS_PID=$!
 
